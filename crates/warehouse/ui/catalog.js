@@ -160,8 +160,9 @@ registerView('products', {
   },
   searchModes: [['name', 'search.by_name'], ['ean', 'search.by_ean'], ['sku', 'search.by_sku'], ['supplier', 'search.by_supplier']],
   sorts: [['name', 'sort.name'], ['stock', 'sort.stock'], ['price', 'sort.price'], ['category', 'sort.category'], ['location', 'sort.location']],
-  filters: ['all', 'active', 'low', 'out', 'expiring', 'idle', 'inactive'],
-  defaultFilter: 'active',
+  // As in the members program: "Activos" first, "Todos" next.
+  filters: ['active', 'all', 'low', 'out', 'expiring', 'idle', 'inactive'],
+  searchFilter: 'all',
   match(p, filter, hasQuery) {
     const category = S.productCategory || '';
     if (category && String(p.category_id || '') !== category && !hasQuery) return false;
@@ -499,8 +500,8 @@ registerView('suppliers', {
   },
   searchModes: [['name', 'search.by_name'], ['phone', 'search.by_phone']],
   sorts: [['name', 'sort.name'], ['products', 'sort.products']],
-  filters: ['all', 'active', 'inactive'],
-  defaultFilter: 'active',
+  filters: ['active', 'all', 'inactive'],
+  searchFilter: 'all',
   match(s, filter) {
     if (filter === 'active') return s.active;
     if (filter === 'inactive') return !s.active;

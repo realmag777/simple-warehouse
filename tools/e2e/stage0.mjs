@@ -14,11 +14,11 @@ try {
   c.ok(await page.eval('!document.querySelector("#demoBadge").hidden'), 'DEMO badge shown');
   c.ok(await page.eval('document.querySelectorAll("#viewSwitch button").length') === 3, 'three list switches');
   c.ok((await page.eval('document.querySelector("#list").textContent')).includes('Todavía no hay productos'), 'empty product list text');
-  c.ok(await page.eval('document.querySelector("#newItem").textContent') === 'Nuevo producto', 'main button');
+  c.ok(await page.eval('document.querySelector("#newItem").textContent') === '+ Nuevo producto', 'main button');
   c.ok(await page.eval('document.body.scrollHeight <= innerHeight && document.body.scrollWidth <= innerWidth'), 'fits 1366x768 without page scroll');
   await page.shot(shots + 'stage0-main.png');
   await page.click('#viewSwitch button', 'Proveedores');
-  c.ok(await page.eval('document.querySelector("#newItem").textContent') === 'Nuevo proveedor', 'supplier list switch');
+  c.ok(await page.eval('document.querySelector("#newItem").textContent') === '+ Nuevo proveedor', 'supplier list switch');
   await page.click('#settingsBtn');
   await page.waitFor('document.querySelector(".modal .set-nav")');
   c.ok(await page.eval('document.querySelector(".modal input.grow").value') === 'Sparta Club', 'Ajustes General shows the club name');

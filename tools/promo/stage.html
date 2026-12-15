@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Almacén tutorial stage</title>
+<style>
+  html, body { margin: 0; background: #0d1b33; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// Draws one frame of the tutorial at time t from the timeline built by
+// timeline.mjs. Pure function of t: render.mjs calls draw(t) for each frame
+// and takes a screenshot.
+const W = 1920, H = 1080;
+const WIN = { x: 160, y: 74, w: 1600, h: 900, r: 18 };
+const ctx = document.getElementById('c').getContext('2d');
+let TL = null, BASE = '';
+const cache = new Map();
+const icon = new Image();
+
+function init(timeline, base) {
+  TL = timeline; BASE = base;
+  icon.src = base + 'icon.svg';
+  return icon.decode().then(() => true);
+}
+async function img(file) {
+  if (cache.has(file)) { const v = cache.get(file); cache.delete(file); cache.set(file, v); return v; }
+  const im = new Image();
+  im.src = BASE + 'stills/' + file;
+  await im.decode();
+  cache.set(file, im);
+  while (cache.size > 12) cache.delete(cache.keys().next().value);
+  return im;
+}
+
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+const lerp = (a, b, k) => a + (b - a) * k;
+
+function camAt(t) {
+  let s = { cx: TL.ui.w / 2, cy: TL.ui.h / 2, z: 1 };
+  for (const m of TL.cam) {
+    if (t <= m.start) break;
+    const k = t >= m.end ? 1 : (m.ease === 'linear' ? (t - m.start) / (m.end - m.start) : ease((t - m.start) / (m.end - m.start)));
+    const z = Math.exp(lerp(Math.log(s.z), Math.log(m.z), k));
+    s = { cx: lerp(s.cx, m.cx, k), cy: lerp(s.cy, m.cy, k), z };
+  }
+  return s;
+}
+function cursorAt(t) {
+  let p = { x: 880, y: 470 };
+  for (const m of TL.cursor) {
+    if (t <= m.start) break;
+    const k = t >= m.end ? 1 : ease((t - m.start) / (m.end - m.start));
+    // A slight arc makes the move look like a hand.
+    const arc = Math.sin(Math.PI * k) * Math.min(40, Math.hypot(m.x - p.x, m.y - p.y) * 0.12);
+    p = { x: lerp(p.x, m.x, k), y: lerp(p.y, m.y, k) - (k < 1 ? arc : 0) };
+  }
+  return p;
+}
+function stillAt(t) {
+  let cur = TL.stills[0], prev = null;
+  for (const s of TL.stills) { if (s.t <= t) { prev = cur; cur = s; } else break; }
+  const fade = cur.fade && t < cur.t + cur.fade ? (t - cur.t) / cur.fade : 1;
+  return { cur, prev: fade < 1 ? prev : null, fade };
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function background(t) {
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#0b1a33'); g.addColorStop(0.55, '#0f2c55'); g.addColorStop(1, '#0a5c8c');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // Two soft light blobs drifting slowly.
+  for (const [bx, by, r, c] of [[300 + 60 * Math.sin(t / 5), 200, 520, 'rgba(56,140,255,0.18)'], [1650, 900 + 40 * Math.cos(t / 6), 600, 'rgba(0,200,170,0.13)']]) {
+    const rg = ctx.createRadialGradient(bx, by, 0, bx, by, r);
+    rg.addColorStop(0, c); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  }
+}
+function cursorShape(x, y, s, pressed) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s * (pressed ? 0.86 : 1), s * (pressed ? 0.86 : 1));
+  ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(0, 22); ctx.lineTo(5.2, 17); ctx.lineTo(9, 25.5); ctx.lineTo(12.6, 24); ctx.lineTo(8.9, 15.8); ctx.lineTo(15.6, 15.8); ctx.closePath();
+  ctx.fillStyle = '#111'; ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = 1.6; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.restore();
+}
+
+async function draw(t) {
+  const tl = TL;
+  background(t);
+  // Window entrance after the title, exit before the end card.
+  const enter = clamp((t - (tl.title.end - 0.55)) / 0.6, 0, 1);
+  const exit = clamp((t - (tl.endCard.start - 0.1)) / 0.5, 0, 1);
+  const show = easeOut(enter) * (1 - ease(exit));
+
+  if (show > 0) {
+    const cam = camAt(t);
+    const st = stillAt(t);
+    const a = await img(st.cur.file);
+    const b = st.prev ? await img(st.prev.file) : null;
+    const dsf = tl.ui.dsf, vw = tl.ui.w / cam.z, vh = tl.ui.h / cam.z;
+    const left = cam.cx - vw / 2, top = cam.cy - vh / 2;
+    const k = (WIN.w / tl.ui.w) * cam.z;
+    const toX = (ux) => WIN.x + (ux - left) * k, toY = (uy) => WIN.y + (uy - top) * k;
+
+    ctx.save();
+    ctx.globalAlpha = show;
+    const sc = 0.94 + 0.06 * show;
+    ctx.translate(W / 2, WIN.y + WIN.h / 2 + (1 - show) * 40);
+    ctx.scale(sc, sc);
+    ctx.translate(-W / 2, -(WIN.y + WIN.h / 2));
+    // Shadow and frame.
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 50; ctx.shadowOffsetY = 18;
+    roundRect(WIN.x, WIN.y, WIN.w, WIN.h, WIN.r); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.restore();
+    ctx.save();
+    roundRect(WIN.x, WIN.y, WIN.w, WIN.h, WIN.r); ctx.clip();
+    ctx.imageSmoothingQuality = 'high';
+    if (b) ctx.drawImage(b, left * dsf, top * dsf, vw * dsf, vh * dsf, WIN.x, WIN.y, WIN.w, WIN.h);
+    ctx.globalAlpha = show * st.fade;
+    ctx.drawImage(a, left * dsf, top * dsf, vw * dsf, vh * dsf, WIN.x, WIN.y, WIN.w, WIN.h);
+    ctx.globalAlpha = show;
+
+    // Highlight rings around what the voice names.
+    for (const r of tl.rings) {
+      if (t < r.t0 || t > r.t1 + 0.3) continue;
+      const kin = easeOut(clamp((t - r.t0) / 0.3, 0, 1)), kout = 1 - clamp((t - r.t1) / 0.3, 0, 1);
+      const pad = 6 + 10 * (1 - kin);
+      const x = toX(r.box.x - pad), y = toY(r.box.y - pad), w = (r.box.w + 2 * pad) * k, h = (r.box.h + 2 * pad) * k;
+      ctx.save();
+      ctx.globalAlpha = show * kin * kout;
+      ctx.fillStyle = 'rgba(255,176,32,0.12)';
+      roundRect(x, y, w, h, 12); ctx.fill();
+      ctx.lineWidth = 5; ctx.strokeStyle = '#ffb020'; ctx.stroke();
+      ctx.restore();
+    }
+    // Scanner: a red laser line sweeps the scan field.
+    for (const l of tl.lasers) {
+      const u = (t - l.t + 0.15) / 0.55;
+      if (u < 0 || u > 1) continue;
+      const x = toX(l.box.x), y = toY(l.box.y), w = l.box.w * k, h = l.box.h * k;
+      ctx.save();
+      ctx.globalAlpha = show * Math.sin(Math.PI * u);
+      ctx.fillStyle = 'rgba(255,40,40,0.10)'; roundRect(x, y, w, h, 10); ctx.fill();
+      ctx.shadowColor = '#ff2020'; ctx.shadowBlur = 18;
+      ctx.fillStyle = '#ff3030';
+      ctx.fillRect(x + 8, y + h / 2 - 2.5, w - 16, 5);
+      ctx.restore();
+    }
+    // Click ripples.
+    for (const r of tl.ripples) {
+      const u = (t - r.t) / 0.5;
+      if (u < 0 || u > 1) continue;
+      ctx.save();
+      ctx.globalAlpha = show * (1 - u) * 0.7;
+      ctx.beginPath(); ctx.arc(toX(r.x), toY(r.y), 10 + 34 * easeOut(u), 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,122,255,0.25)'; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,122,255,0.9)'; ctx.stroke();
+      ctx.restore();
+    }
+    // Cursor.
+    const p = cursorAt(t);
+    const pressed = tl.ripples.some((r) => t >= r.t - 0.04 && t < r.t + 0.12);
+    cursorShape(toX(p.x), toY(p.y), 1.35 * Math.sqrt(cam.z), pressed);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  // Chapter title above the window.
+  const sc = tl.scenes.find((s) => t >= s.start - 0.35 && t < s.end + 0.5);
+  if (sc && show > 0) {
+    const fin = clamp((t - (sc.start - 0.35)) / 0.35, 0, 1), fout = 1 - clamp((t - (sc.end + 0.2)) / 0.3, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = show * fin * fout;
+    ctx.font = '600 30px "Segoe UI", sans-serif';
+    ctx.textBaseline = 'middle';
+    let x = WIN.x + 4;
+    const y = 38;
+    if (sc.num) {
+      ctx.beginPath(); ctx.arc(x + 19, y, 19, 0, Math.PI * 2); ctx.fillStyle = '#ffb020'; ctx.fill();
+      ctx.fillStyle = '#0b1a33'; ctx.textAlign = 'center'; ctx.fillText(sc.num, x + 19, y + 1);
+      x += 52;
+    }
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff';
+    ctx.fillText(sc.label, x, y + 1);
+    ctx.restore();
+  }
+
+  // Subtitles under the window.
+  const sub = tl.subs.find((s) => t >= s.t0 && t < s.t1);
+  if (sub && show > 0) {
+    const a = Math.min(clamp((t - sub.t0) / 0.12, 0, 1), clamp((sub.t1 - t) / 0.12, 0, 1));
+    ctx.save();
+    ctx.globalAlpha = show * a;
+    ctx.font = '600 40px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 8;
+    ctx.fillStyle = '#fff';
+    ctx.fillText(sub.text, W / 2, 1030);
+    ctx.restore();
+  }
+
+  // Title card and end card.
+  const titleA = 1 - clamp((t - (tl.title.end - 0.6)) / 0.45, 0, 1);
+  const endA = clamp((t - (tl.endCard.start + 0.15)) / 0.5, 0, 1);
+  for (const [alpha, lines] of [
+    [titleA, ['Almacén', 'Proveedores · Recibir · Vender', 'Tutorial · 1 minuto']],
+    [endA, ['Almacén', '1 Proveedor   →   2 Recibir   →   3 Vender', 'Sparta Club']],
+  ]) {
+    if (alpha <= 0) continue;
+    const rise = (1 - easeOut(Math.min(1, alpha))) * 20;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(icon, W / 2 - 70, 250 + rise, 140, 140);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+    ctx.font = '700 96px "Segoe UI", sans-serif'; ctx.fillText(lines[0], W / 2, 490 + rise);
+    ctx.font = '600 44px "Segoe UI", sans-serif'; ctx.fillStyle = '#ffb020'; ctx.fillText(lines[1], W / 2, 600 + rise);
+    ctx.font = '400 34px "Segoe UI", sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillText(lines[2], W / 2, 670 + rise);
+    ctx.restore();
+  }
+  return true;
+}
+</script>
+</body>
+</html>

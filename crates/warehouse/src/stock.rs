@@ -195,7 +195,8 @@ pub fn product_card(conn: &Connection, id: i64, _today: NaiveDate) -> rusqlite::
     moves.reverse();
     moves.truncate(400);
     let avg: i64 = conn.query_row("SELECT avg_cost_cents FROM products WHERE id = ?1", [id], |r| r.get(0))?;
-    Ok(json!({ "stock": stock, "value_cents": stock.max(0) * avg, "moves": moves }))
+    let lots = crate::lots::of_product(conn, id)?;
+    Ok(json!({ "stock": stock, "value_cents": stock.max(0) * avg, "moves": moves, "lots": lots }))
 }
 
 /// Receipts of a supplier (newest first) and money spent per month (last 12)
@@ -269,4 +270,72 @@ mod tests {
         assert_eq!(level(true, -2, 0), "out");
         assert_eq!(level(false, 10, 3), "off");
     }
+}
+
+// ------------------------------------------------------- orders (Pedir)
+
+/// One line of the order proposal: a product at or under its minimum.
+#[derive(Debug, Serialize)]
+pub struct ProposalLine {
+    pub product_id: i64,
+    pub name: String,
+    pub variant: String,
+    pub sku: String,
+    pub stock: i64,
+    pub min_stock: i64,
+    /// Order up to this: the product's own target, or minimum × 2.
+    pub target: i64,
+    pub qty: i64,
+    pub cost_cents: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ProposalGroup {
+    pub supplier_id: Option<i64>,
+    pub supplier: Option<String>,
+    pub lines: Vec<ProposalLine>,
+}
+
+/// Everything active at or under its minimum stock, per default supplier,
+/// with the quantity that brings it up to its target. Products already in an
+/// open order of that supplier are left out (they are on their way).
+pub fn order_proposal(conn: &Connection) -> rusqlite::Result<Vec<ProposalGroup>> {
+    let mut stmt = conn.prepare(
+        "SELECT p.id, p.name, p.variant, p.sku, v.stock, p.min_stock, p.target_stock, p.cost_cents, p.supplier_id, s.name
+         FROM products p JOIN v_stock v ON v.product_id = p.id LEFT JOIN suppliers s ON s.id = p.supplier_id
+         WHERE p.active = 1 AND v.stock <= p.min_stock
+           AND NOT EXISTS (SELECT 1 FROM document_lines l JOIN documents d ON d.id = l.document_id
+                           WHERE d.kind = 'order' AND d.status = 'open' AND l.product_id = p.id)
+         ORDER BY s.name IS NULL, s.name COLLATE NOCASE, p.name COLLATE NOCASE, p.variant",
+    )?;
+    let mut groups: Vec<ProposalGroup> = Vec::new();
+    let rows = stmt.query_map([], |r| {
+        let stock: i64 = r.get(4)?;
+        let min: i64 = r.get(5)?;
+        let own: i64 = r.get(6)?;
+        let target = if own > 0 { own } else { (min * 2).max(1) };
+        Ok((
+            r.get::<_, Option<i64>>(8)?,
+            r.get::<_, Option<String>>(9)?,
+            ProposalLine {
+                product_id: r.get(0)?,
+                name: r.get(1)?,
+                variant: r.get(2)?,
+                sku: r.get(3)?,
+                stock,
+                min_stock: min,
+                target,
+                qty: (target - stock.max(0)).max(1),
+                cost_cents: r.get(7)?,
+            },
+        ))
+    })?;
+    for row in rows {
+        let (supplier_id, supplier, line) = row?;
+        match groups.last_mut() {
+            Some(group) if group.supplier_id == supplier_id => group.lines.push(line),
+            _ => groups.push(ProposalGroup { supplier_id, supplier, lines: vec![line] }),
+        }
+    }
+    Ok(groups)
 }

@@ -843,6 +843,35 @@ pub fn sales_between(conn: &Connection, from: &str, to: &str) -> rusqlite::Resul
     )
 }
 
+/// A stock count: the counted units of some products. The differences with
+/// the stock of this moment become the lines of one count document (at the
+/// average cost); products counted right are left out. `None` when nothing
+/// differs.
+pub fn count(conn: &Connection, scope: &str, counted: &[(i64, i64)], today: NaiveDate, now: &str) -> Result<Option<Saved>> {
+    let mut lines = Vec::new();
+    for &(product_id, units) in counted {
+        if units < 0 {
+            return Err(bad("error.qty_invalid"));
+        }
+        let stock = crate::stock::stock_of(conn, product_id)?;
+        if units != stock {
+            lines.push(LineInput { product_id, qty: units - stock, ..Default::default() });
+        }
+    }
+    if lines.is_empty() {
+        return Ok(None);
+    }
+    let input = DocInput {
+        kind: "count".into(),
+        date: today.to_string(),
+        reason: scope.trim().chars().take(80).collect(),
+        notes: format!("{} / {}", lines.len(), counted.len()),
+        lines,
+        ..Default::default()
+    };
+    create(conn, &input, today, now).map(Some)
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -1102,6 +1131,59 @@ pub(crate) mod tests {
         let lines = returnable(&conn, other.id).unwrap();
         let full = return_sale(&conn, other.id, &[(lines[0].line_id, 2)], "Error de caja", today(), NOW).unwrap();
         assert_eq!(get(&conn, other.id).unwrap().cancelled_by, Some(full.id));
+    }
+
+    #[test]
+    fn a_count_records_only_the_differences() {
+        let db = Db::memory();
+        let conn = db.lock();
+        let (supplier, whey, bar) = setup(&conn);
+        receipt(&conn, supplier, "2026-12-01", &[(whey, 10, 2000), (bar, 24, 100)]);
+        // Nothing differs: no document.
+        assert!(count(&conn, "Vitrina 1", &[(whey, 10)], today(), NOW).unwrap().is_none());
+        let saved = count(&conn, "Todo", &[(whey, 8), (bar, 25)], today(), NOW).unwrap().unwrap();
+        assert_eq!(saved.number, "I2026-0001");
+        // -2 × 20,00 + 1 × 1,00
+        assert_eq!(saved.total_cents, -3900);
+        assert_eq!(crate::stock::stock_of(&conn, whey).unwrap(), 8);
+        assert_eq!(crate::stock::stock_of(&conn, bar).unwrap(), 25);
+    }
+
+    #[test]
+    fn orders_propose_what_is_under_the_minimum_and_become_receipts() {
+        let db = Db::memory();
+        let conn = db.lock();
+        let (supplier, whey, bar) = setup(&conn);
+        receipt(&conn, supplier, "2026-12-01", &[(whey, 1, 2000), (bar, 5, 100)]);
+        // Whey: 1 left, minimum 2 -> up to 4 (minimum × 2) = 3. Bars: minimum 0, 5 left -> fine.
+        let proposal = crate::stock::order_proposal(&conn).unwrap();
+        assert_eq!(proposal.len(), 1);
+        assert_eq!(proposal[0].supplier_id, Some(supplier));
+        assert_eq!((proposal[0].lines[0].product_id, proposal[0].lines[0].qty), (whey, 3));
+        let order = DocInput {
+            kind: "order".into(),
+            date: "2026-12-15".into(),
+            supplier_id: Some(supplier),
+            lines: vec![LineInput { product_id: whey, qty: 3, ..Default::default() }],
+            ..Default::default()
+        };
+        let saved = create(&conn, &order, today(), NOW).unwrap();
+        assert_eq!(saved.number, "P2026-0001");
+        // An order moves no stock and takes the product off the proposal.
+        assert_eq!(crate::stock::stock_of(&conn, whey).unwrap(), 1);
+        assert!(crate::stock::order_proposal(&conn).unwrap().is_empty());
+        // The receipt made from it closes it.
+        let input = DocInput {
+            kind: "receipt".into(),
+            date: "2026-12-15".into(),
+            supplier_id: Some(supplier),
+            order_id: Some(saved.id),
+            lines: vec![LineInput { product_id: whey, qty: 3, unit_cost_cents: Some(2000), ..Default::default() }],
+            ..Default::default()
+        };
+        create(&conn, &input, today(), NOW).unwrap();
+        assert_eq!(get(&conn, saved.id).unwrap().status, "received");
+        assert_eq!(crate::stock::stock_of(&conn, whey).unwrap(), 4);
     }
 
     #[test]

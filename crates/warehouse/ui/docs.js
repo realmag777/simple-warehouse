@@ -444,7 +444,7 @@ function editorBody(pane) {
   if (cfg.reason) {
     const reason = h('select', null, REASONS.map((r) => h('option', { value: r }, t('reason.' + r))));
     reason.value = data.reason || 'merma';
-    reason.addEventListener('change', () => { data.reason = reason.value; persist(pane); });
+    reason.addEventListener('change', () => { data.reason = reason.value; persist(pane); renderPane(); });
     header.push(h('label', { class: 'mini' }, t('edit.reason'), reason));
   }
   if (cfg.direction) {
@@ -470,6 +470,8 @@ function editorBody(pane) {
   pane.picker = picker;
 
   const costLabel = cfg.cost === 'avg' ? t('lines.avg_cost') : t('lines.cost');
+  // Lot columns: always on receipts, on adjustments only for "caducado".
+  const withLots = Boolean(window.lotCells && (cfg.lots || (cfg.lotsWhen && cfg.lotsWhen(data))));
   const lines = data.lines.map((line, index) => {
     const p = productById(line.product_id) || { name: '#' + line.product_id, variant: '', stock: 0, sku: '' };
     const qty = h('input', { type: 'number', class: 'qty', min: '1', step: '1', value: String(line.qty) });
@@ -483,12 +485,12 @@ function editorBody(pane) {
       h('td', { class: 'num' }, cost),
       h('td', { class: 'num line-amount' }, money((line.qty || 0) * line.unit_cost_cents)),
     ];
-    if (cfg.lots && window.lotCells) cells.push(...window.lotCells(line, pane));
+    if (withLots) cells.push(...window.lotCells(line, pane));
     cells.push(h('td', null, h('button', { class: 'icon-x', type: 'button', title: t('edit.remove_line'), onclick: () => { data.lines.splice(index, 1); persist(pane); renderPane(); } }, '×')));
     return h('tr', { class: line.product_id === pane.lastAdded ? 'just-added' : '' }, cells);
   });
   const heads = [t('lines.product'), t('lines.qty'), costLabel, t(kind === 'adjustment' ? 'lines.value' : 'lines.amount')];
-  if (cfg.lots && window.lotCells) heads.push(t('lines.lot'), t('lines.expiry'));
+  if (withLots) heads.push(...(cfg.lots ? [t('lines.lot'), t('lines.expiry')] : [t('lines.lot'), '']));
   heads.push('');
   const totals = h('div', { class: 'doc-total' });
   function updateTotals() {
@@ -555,6 +557,7 @@ function editorInput(pane) {
       unit_cost_cents: EDITORS[kind] && EDITORS[kind].cost === 'avg' ? null : l.unit_cost_cents,
       lot: l.lot || '',
       expiry: l.expiry || null,
+      lot_id: l.lot_id || null,
     })),
   };
 }

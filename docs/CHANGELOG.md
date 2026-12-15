@@ -2,6 +2,16 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## v0.2-stock-in (stage 2)
+
+- Database version 3: documents and document lines (the stock ledger), view `v_stock`.
+- Receipts (albaranes de entrada): supplier, date, their document number, notes; lines by scanning (the same code again raises the quantity), by name search or with a product created on the spot; draft kept until saved; last purchase price and moving average cost updated; same-day edit; correction by a correcting receipt.
+- Stock adjustments with direction and reason (merma/rotura, caducado, consumo propio, regalo/promoción, otro) at average cost; returns to the supplier at their unit cost.
+- Document list: kind chips, period selector, search by number or party; document card with lines, totals, links between a document and its reversal, history, PDF and Imprimir; cancel with a reason.
+- Product card: movements with the stock after each; supplier card: receipts and money spent per month and year.
+- PDFs: albarán de entrada, adjustment, return to supplier, and the valued stock list by category; kept in `documentos\<kind>\<year>\`.
+- "Recibir" in the top bar (F3).
+
 ## v0.1-catalog (stage 1)
 
 - Database version 2: categories, suppliers, products (money in cents, unique internal code, unique barcode when present).

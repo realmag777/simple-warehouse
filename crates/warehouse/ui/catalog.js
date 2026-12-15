@@ -167,7 +167,8 @@ registerView('products', {
     if (category && String(p.category_id || '') !== category && !hasQuery) return false;
     switch (filter) {
       case 'active': return p.active;
-      case 'low': return p.active && p.level === 'low';
+      // At or under the minimum, as the top bar counts it.
+      case 'low': return p.active && p.stock <= p.min_stock;
       case 'out': return p.active && p.level === 'out';
       case 'expiring': return p.expiring > 0;
       case 'idle': return p.active && Boolean(p.idle);

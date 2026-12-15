@@ -646,3 +646,36 @@ code { font: 12px ui-monospace, Consolas, monospace; background: var(--fill-soft
 .icon-x:hover { background: var(--bad-bg); color: var(--bad-text); }
 textarea.small-notes { width: 100%; height: 38px; margin-top: 8px; resize: none; padding: 5px 8px; border-radius: 8px; }
 input.invalid { border-color: var(--bad) !important; background: #fff3f2 !important; }
+
+/* ---------- the counter (sale) ---------- */
+.grow { flex: 1 1 auto; }
+.sale .panel { padding: 8px 12px; }
+.picker.big input.scan { height: 46px; font-size: 18px; border-radius: 12px; }
+.sale-scroll { max-height: 300px; }
+.sale .tbl td { vertical-align: middle; }
+.sale .tbl input.qty { width: 54px; height: 30px; text-align: center; }
+.sale .tbl input.money { width: 80px; height: 30px; text-align: right; }
+.sale .tbl input.money.changed { background: var(--warn-bg); color: var(--warn-text); font-weight: 600; }
+.sale .tbl td.amount { font-weight: 600; font-size: 14px; }
+.step { width: 28px; height: 30px; border: 0; border-radius: 8px; background: var(--fill); color: var(--accent); font-size: 17px; font-weight: 600; cursor: pointer; margin: 0 3px; }
+.step:hover { background: var(--fill-hover); }
+.short-stock { color: var(--bad-text); font-weight: 600; }
+.big-hint { font-size: 15px; padding: 22px 4px; text-align: center; }
+.last-sale { display: flex; align-items: center; gap: 10px; background: #f2fbf4; box-shadow: inset 0 0 0 1px rgba(52, 199, 89, .4); }
+.ok-mark { width: 22px; height: 22px; border-radius: 50%; background: var(--ok); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+.sale-foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, auto); gap: 16px; align-items: end; }
+.sale-extra { display: flex; flex-direction: column; gap: 8px; }
+.sale-extra .mini input { width: 200px; height: 30px; }
+.sale-extra .mini input.money { width: 100px; text-align: right; }
+.sale-extra .mini { justify-content: flex-start; }
+.change { font-weight: 700; color: var(--ok-text); font-size: 14px; }
+.sale-pay { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.sale-total { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.sale-total .k { color: var(--muted); }
+.sale-total .v { font-size: 30px; font-weight: 700; letter-spacing: -.6px; font-variant-numeric: tabular-nums; }
+.pay-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.pay-btn { height: 40px; border: 0; border-radius: 10px; background: var(--fill); color: var(--text-2); font-weight: 600; font-size: 14px; cursor: pointer; }
+.pay-btn:hover { background: var(--fill-hover); }
+.pay-btn.on { background: var(--accent); color: #fff; }
+.btn.primary.charge { height: 48px; font-size: 18px; border-radius: 12px; }
+.short-warn { color: var(--warn-text); background: var(--warn-bg); border-radius: 8px; padding: 6px 10px; font-size: 12px; }

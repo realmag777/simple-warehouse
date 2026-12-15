@@ -18,6 +18,7 @@ mod media;
 mod paths;
 mod pdf;
 mod settings;
+mod stats;
 mod stock;
 mod web;
 mod winutil;

@@ -105,8 +105,8 @@ pub struct DocInput {
     /// Discount on the whole sale, spread over its lines by amount.
     pub discount_cents: i64,
     pub order_id: Option<i64>,
-    /// The sale a return refers to.
-    pub cancels: Option<i64>,
+    /// The sale a partial return comes from.
+    pub source_id: Option<i64>,
     pub lines: Vec<LineInput>,
 }
 
@@ -162,6 +162,7 @@ pub struct Doc {
     pub cancels: Option<i64>,
     pub cancelled_by: Option<i64>,
     pub order_id: Option<i64>,
+    pub source_id: Option<i64>,
     pub created_at: String,
     pub updated_at: String,
     pub lines: Vec<Line>,
@@ -169,7 +170,7 @@ pub struct Doc {
 
 const DOC_COLUMNS: &str = "d.id, d.kind, d.year, d.number, d.date, d.supplier_id, s.name, d.customer, d.customer_ref, d.payment,
      d.supplier_doc, d.reason, d.notes, d.total_cents, d.discount_cents, d.status, d.cancels, d.cancelled_by, d.order_id,
-     d.created_at, d.updated_at";
+     d.created_at, d.updated_at, d.source_id";
 
 fn doc_row(r: &Row, prefix_sales: &str) -> rusqlite::Result<Doc> {
     let kind: String = r.get(1)?;
@@ -198,6 +199,7 @@ fn doc_row(r: &Row, prefix_sales: &str) -> rusqlite::Result<Doc> {
         order_id: r.get(18)?,
         created_at: r.get(19)?,
         updated_at: r.get(20)?,
+        source_id: r.get(21)?,
         lines: Vec::new(),
     })
 }
@@ -500,7 +502,7 @@ pub fn create(conn: &Connection, input: &DocInput, today: NaiveDate, now: &str) 
     let supplier = if matches!(kind, "receipt" | "return_supplier" | "order") { input.supplier_id } else { None };
     conn.execute(
         "INSERT INTO documents(kind, year, number, date, supplier_id, customer, customer_ref, payment, supplier_doc, reason, notes,
-                               total_cents, discount_cents, status, cancels, order_id, created_at, updated_at)
+                               total_cents, discount_cents, status, source_id, order_id, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?17)",
         params![
             kind,
@@ -517,7 +519,7 @@ pub fn create(conn: &Connection, input: &DocInput, today: NaiveDate, now: &str) 
             total,
             if kind == "sale" { input.discount_cents.max(0) } else { 0 },
             status,
-            if kind == "return_sale" { input.cancels } else { None },
+            if kind == "return_sale" { input.source_id } else { None },
             if kind == "receipt" { input.order_id } else { None },
             now
         ],
@@ -533,6 +535,19 @@ pub fn create(conn: &Connection, input: &DocInput, today: NaiveDate, now: &str) 
     if kind == "receipt" {
         if let Some(order) = input.order_id {
             conn.execute("UPDATE documents SET status = 'received', updated_at = ?1 WHERE id = ?2 AND kind = 'order'", params![now, order])?;
+        }
+    }
+    if kind == "sale" {
+        for l in lines.iter().filter(|l| l.price != l.list_price) {
+            audit::record(
+                conn,
+                now,
+                "price_change",
+                Some(id),
+                "sale_price",
+                Some(&json!({ "product_id": l.product_id, "price_cents": l.list_price })),
+                Some(&json!({ "product_id": l.product_id, "price_cents": l.price })),
+            )?;
         }
     }
     let mut saved = summary(conn, id)?;
@@ -625,6 +640,10 @@ pub fn cancel(conn: &Connection, id: i64, reason: &str, today: NaiveDate, now: &
     if doc.cancelled_by.is_some() || doc.cancels.is_some() {
         return Err(ApiError::conflict("error.doc_already_cancelled"));
     }
+    // A return is not undone by another document: the sale is made again.
+    if doc.kind == "return_sale" {
+        return Err(ApiError::conflict("error.doc_not_editable"));
+    }
     if doc.kind == "order" {
         if doc.status != "open" {
             return Err(ApiError::conflict("error.doc_not_editable"));
@@ -636,6 +655,12 @@ pub fn cancel(conn: &Connection, id: i64, reason: &str, today: NaiveDate, now: &
     let reason = reason.trim();
     if reason.is_empty() {
         return Err(bad("error.reason_required"));
+    }
+    if doc.kind == "sale" {
+        let partial: bool = conn.query_row("SELECT count(*) > 0 FROM documents WHERE source_id = ?1", [id], |r| r.get(0))?;
+        if partial {
+            return Err(ApiError::conflict("error.sale_has_returns"));
+        }
     }
     let kind = reversing_kind(&doc.kind);
     let year = chrono::Datelike::year(&today) as i64;
@@ -689,6 +714,133 @@ pub fn can_edit(doc: &Doc, today: NaiveDate) -> bool {
     }
     (doc.kind == "order" && doc.status == "open")
         || (matches!(doc.kind.as_str(), "receipt" | "adjustment" | "return_supplier") && editable_today(doc, today))
+}
+
+// ---------------------------------------------------------- sale returns
+
+/// Units of each line of a sale that can still be returned.
+#[derive(Debug, Serialize)]
+pub struct Returnable {
+    pub line_id: i64,
+    pub product_id: i64,
+    pub name: String,
+    pub variant: String,
+    pub sold: i64,
+    pub returned: i64,
+    pub unit_price_cents: i64,
+    pub discount_cents: i64,
+}
+
+pub fn returnable(conn: &Connection, sale_id: i64) -> Result<Vec<Returnable>> {
+    let sale = get(conn, sale_id)?;
+    if sale.kind != "sale" {
+        return Err(bad("error.kind_unknown"));
+    }
+    // Units already returned per product (partial returns of this sale).
+    let mut returned: std::collections::HashMap<i64, i64> = Default::default();
+    let mut stmt = conn.prepare(
+        "SELECT l.product_id, sum(l.qty) FROM document_lines l JOIN documents d ON d.id = l.document_id
+         WHERE d.source_id = ?1 AND d.kind = 'return_sale' GROUP BY l.product_id",
+    )?;
+    for row in stmt.query_map([sale_id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
+        let (product, units) = row?;
+        returned.insert(product, units);
+    }
+    let fully = sale.cancelled_by.is_some();
+    let mut out = Vec::new();
+    for l in &sale.lines {
+        let sold = -l.qty;
+        // Returned units are given to the lines of the product in order.
+        let left = returned.entry(l.product_id).or_default();
+        let taken = (*left).min(sold);
+        *left -= taken;
+        out.push(Returnable {
+            line_id: l.id,
+            product_id: l.product_id,
+            name: l.name.clone(),
+            variant: l.variant.clone(),
+            sold,
+            returned: if fully { sold } else { taken },
+            unit_price_cents: l.unit_price_cents,
+            discount_cents: l.discount_cents,
+        });
+    }
+    Ok(out)
+}
+
+/// Return some units of a sale. Returning everything of a sale without
+/// earlier partial returns is its cancellation; anything else is a partial
+/// return (kind `return_sale`, `source_id` = the sale) at the same prices,
+/// costs and a proportional share of the discounts.
+pub fn return_sale(conn: &Connection, sale_id: i64, items: &[(i64, i64)], reason: &str, today: NaiveDate, now: &str) -> Result<Saved> {
+    let sale = get(conn, sale_id)?;
+    if sale.kind != "sale" || sale.cancelled_by.is_some() {
+        return Err(ApiError::conflict("error.doc_already_cancelled"));
+    }
+    if reason.trim().is_empty() {
+        return Err(bad("error.reason_required"));
+    }
+    let left = returnable(conn, sale_id)?;
+    let earlier = left.iter().any(|l| l.returned > 0);
+    let mut lines = Vec::new();
+    let mut everything = !earlier;
+    for l in &left {
+        let wanted = items.iter().filter(|(id, _)| *id == l.line_id).map(|(_, q)| *q).sum::<i64>();
+        if wanted < 0 || wanted > l.sold - l.returned {
+            return Err(bad("error.qty_invalid"));
+        }
+        if wanted != l.sold {
+            everything = false;
+        }
+        if wanted > 0 {
+            let line = sale.lines.iter().find(|x| x.id == l.line_id).expect("line of the sale");
+            let share = (line.discount_cents as i128 * wanted as i128 * 2 + l.sold as i128).div_euclid(l.sold as i128 * 2) as i64;
+            lines.push(LineInput {
+                product_id: l.product_id,
+                qty: wanted,
+                unit_cost_cents: Some(line.unit_cost_cents),
+                unit_price_cents: Some(line.unit_price_cents),
+                discount_cents: share,
+                ..Default::default()
+            });
+        }
+    }
+    if lines.is_empty() {
+        return Err(bad("error.no_lines"));
+    }
+    if everything {
+        return cancel(conn, sale_id, reason, today, now);
+    }
+    let input = DocInput {
+        kind: "return_sale".into(),
+        date: today.to_string(),
+        customer: sale.customer.clone(),
+        customer_ref: sale.customer_ref.clone(),
+        payment: sale.payment.clone(),
+        reason: reason.trim().to_string(),
+        source_id: Some(sale_id),
+        lines,
+        ..Default::default()
+    };
+    create(conn, &input, today, now)
+}
+
+/// Money and margin of sales in a period: revenue (sales minus returns,
+/// after discounts) and the margin over the cost stored on each line.
+pub fn sales_between(conn: &Connection, from: &str, to: &str) -> rusqlite::Result<(i64, i64)> {
+    conn.query_row(
+        "SELECT coalesce(sum(CASE WHEN l.qty < 0 THEN -l.qty * l.unit_price_cents - l.discount_cents
+                                  ELSE -(l.qty * l.unit_price_cents - l.discount_cents) END), 0),
+                coalesce(sum(-l.qty * l.unit_cost_cents), 0)
+         FROM document_lines l JOIN documents d ON d.id = l.document_id
+         WHERE d.kind IN ('sale', 'return_sale') AND d.date BETWEEN ?1 AND ?2",
+        params![from, to],
+        |r| {
+            let revenue: i64 = r.get(0)?;
+            let cost: i64 = r.get(1)?;
+            Ok((revenue, revenue - cost))
+        },
+    )
 }
 
 #[cfg(test)]
@@ -856,6 +1008,100 @@ pub(crate) mod tests {
         let tomorrow = NaiveDate::from_ymd_opt(2026, 12, 16).unwrap();
         assert_eq!(update(&conn, saved.id, &input, tomorrow, NOW).unwrap_err().message, "error.doc_past_day");
         assert!(!can_edit(&get(&conn, saved.id).unwrap(), tomorrow));
+    }
+
+
+    fn sale(conn: &Connection, lines: &[(i64, i64, Option<i64>, i64)], discount: i64, payment: &str) -> Result<Saved> {
+        let input = DocInput {
+            kind: "sale".into(),
+            date: "2026-12-15".into(),
+            payment: payment.into(),
+            discount_cents: discount,
+            lines: lines
+                .iter()
+                .map(|&(product_id, qty, price, line_discount)| LineInput { product_id, qty, unit_price_cents: price, discount_cents: line_discount, ..Default::default() })
+                .collect(),
+            ..Default::default()
+        };
+        create(conn, &input, today(), NOW)
+    }
+
+    #[test]
+    fn sales_take_stock_out_at_average_cost_and_spread_the_discount() {
+        let db = Db::memory();
+        let conn = db.lock();
+        let (supplier, whey, bar) = setup(&conn);
+        receipt(&conn, supplier, "2026-12-01", &[(whey, 10, 2000), (bar, 24, 100)]);
+        // 2 × 39,90 + 3 × 2,50 = 87,30, minus 3,00 on the total.
+        let saved = sale(&conn, &[(whey, 2, None, 0), (bar, 3, None, 0)], 300, "cash").unwrap();
+        assert_eq!(saved.number, "V2026-0001");
+        assert_eq!(saved.total_cents, 8430);
+        assert!(saved.short.is_empty());
+        let doc = get(&conn, saved.id).unwrap();
+        assert_eq!(doc.lines.iter().map(|l| l.discount_cents).sum::<i64>(), 300);
+        assert_eq!(doc.lines[0].unit_cost_cents, 2000);
+        assert_eq!(crate::stock::stock_of(&conn, whey).unwrap(), 8);
+        // Revenue 84,30; cost 2 × 20 + 3 × 1 = 43,00; margin 41,30.
+        assert_eq!(sales_between(&conn, "2026-12-15", "2026-12-15").unwrap(), (8430, 4130));
+        // A payment method switched off in Ajustes is refused.
+        assert_eq!(sale(&conn, &[(bar, 1, None, 0)], 0, "other").unwrap_err().message, "error.payment_required");
+    }
+
+    #[test]
+    fn selling_beyond_stock_warns_or_is_refused() {
+        let db = Db::memory();
+        let conn = db.lock();
+        let (supplier, whey, _) = setup(&conn);
+        receipt(&conn, supplier, "2026-12-01", &[(whey, 1, 2000)]);
+        let saved = sale(&conn, &[(whey, 3, None, 0)], 0, "card").unwrap();
+        assert_eq!(saved.short.len(), 1);
+        assert_eq!(crate::stock::stock_of(&conn, whey).unwrap(), -2);
+        let mut rules = crate::config::stock(&conn).unwrap();
+        rules.sell_without_stock = false;
+        crate::config::save(&conn, crate::config::STOCK, &rules).unwrap();
+        assert_eq!(sale(&conn, &[(whey, 1, None, 0)], 0, "card").unwrap_err().message, "error.not_enough_stock");
+    }
+
+    #[test]
+    fn a_changed_price_is_logged_and_a_cancelled_sale_takes_its_margin_back() {
+        let db = Db::memory();
+        let conn = db.lock();
+        let (supplier, whey, _) = setup(&conn);
+        receipt(&conn, supplier, "2026-12-01", &[(whey, 5, 2000)]);
+        let saved = sale(&conn, &[(whey, 1, Some(3500), 0)], 0, "bizum").unwrap();
+        let log = audit::for_entity(&conn, "price_change", saved.id, 5).unwrap();
+        assert_eq!(log.len(), 1);
+        assert_eq!(log[0].before.as_ref().unwrap()["price_cents"], 3990);
+        assert_eq!(log[0].after.as_ref().unwrap()["price_cents"], 3500);
+        let back = cancel(&conn, saved.id, "No le gustó", today(), NOW).unwrap();
+        assert_eq!(back.number, "D2026-0001");
+        assert_eq!(back.total_cents, -3500);
+        assert_eq!(crate::stock::stock_of(&conn, whey).unwrap(), 5);
+        assert_eq!(sales_between(&conn, "2026-12-01", "2026-12-31").unwrap(), (0, 0));
+    }
+
+    #[test]
+    fn partial_returns_give_back_some_units_with_their_share_of_the_discount() {
+        let db = Db::memory();
+        let conn = db.lock();
+        let (supplier, whey, bar) = setup(&conn);
+        receipt(&conn, supplier, "2026-12-01", &[(whey, 10, 2000), (bar, 24, 100)]);
+        let saved = sale(&conn, &[(whey, 2, None, 400), (bar, 3, None, 0)], 0, "cash").unwrap();
+        let lines = returnable(&conn, saved.id).unwrap();
+        let back = return_sale(&conn, saved.id, &[(lines[0].line_id, 1)], "Bote abierto", today(), NOW).unwrap();
+        // 39,90 minus half of the 4,00 line discount.
+        assert_eq!(back.total_cents, -(3990 - 200));
+        assert_eq!(crate::stock::stock_of(&conn, whey).unwrap(), 9);
+        let lines = returnable(&conn, saved.id).unwrap();
+        assert_eq!((lines[0].returned, lines[1].returned), (1, 0));
+        // More than is left is refused; the whole sale can no longer be cancelled at once.
+        assert_eq!(return_sale(&conn, saved.id, &[(lines[0].line_id, 2)], "x", today(), NOW).unwrap_err().message, "error.qty_invalid");
+        assert_eq!(cancel(&conn, saved.id, "x", today(), NOW).unwrap_err().message, "error.sale_has_returns");
+        // Returning everything of a sale without earlier returns is its cancellation.
+        let other = sale(&conn, &[(bar, 2, None, 0)], 0, "card").unwrap();
+        let lines = returnable(&conn, other.id).unwrap();
+        let full = return_sale(&conn, other.id, &[(lines[0].line_id, 2)], "Error de caja", today(), NOW).unwrap();
+        assert_eq!(get(&conn, other.id).unwrap().cancelled_by, Some(full.id));
     }
 
     #[test]

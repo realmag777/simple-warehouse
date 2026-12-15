@@ -26,6 +26,9 @@ pub fn routes() -> Router<AppState> {
         .route("/api/documents/{id}/pdf", get(pdf_get))
         .route("/api/documents/{id}/print", post(print_post))
         .route("/api/print/stock.pdf", get(stock_pdf))
+        .route("/api/overview", get(overview))
+        .route("/api/sales/{id}/returnable", get(returnable_get))
+        .route("/api/sales/{id}/return", post(return_post))
 }
 
 async fn list_get(State(state): State<AppState>) -> ApiResult<Json<Value>> {
@@ -55,6 +58,10 @@ async fn doc_get(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResul
             "cancelled_by_number": display_of(&conn, doc.cancelled_by)?,
             "cancels_number": display_of(&conn, doc.cancels)?,
             "order_number": display_of(&conn, doc.order_id)?,
+            "source_number": display_of(&conn, doc.source_id)?,
+            "returns": conn.prepare("SELECT id FROM documents WHERE source_id = ?1 ORDER BY id")?
+                .query_map([id], |r| r.get::<_, i64>(0))?.collect::<rusqlite::Result<Vec<i64>>>()?
+                .into_iter().map(|rid| Ok(json!({ "id": rid, "number": display_of(&conn, Some(rid))? }))).collect::<rusqlite::Result<Vec<Value>>>()?,
             "receipt_id": receipt,
             "receipt_number": display_of(&conn, receipt)?,
             "audit": audit::for_entity(&conn, "document", id, 50)?,
@@ -82,6 +89,49 @@ async fn doc_put(State(state): State<AppState>, Path(id): Path<i64>, Json(body):
         let saved = docs::update(&tx, id, &body, today(), &now_string())?;
         tx.commit()?;
         log::info!("document {} edited", saved.number);
+        Ok(Json(json!(saved)))
+    })
+    .await
+}
+
+/// Top bar figures and what the sale screen needs to know.
+async fn overview(State(state): State<AppState>) -> ApiResult<Json<Value>> {
+    blocking(move || {
+        let conn = state.db.lock();
+        let sales = crate::config::sales(&conn)?;
+        Ok(Json(json!({
+            "figures": crate::stats::figures(&conn, today())?,
+            "payments": sales.methods(),
+            "sell_without_stock": crate::config::stock(&conn)?.sell_without_stock,
+        })))
+    })
+    .await
+}
+
+async fn returnable_get(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    blocking(move || Ok(Json(json!({ "lines": docs::returnable(&state.db.lock(), id)? })))).await
+}
+
+#[derive(Deserialize)]
+struct ReturnBody {
+    reason: String,
+    lines: Vec<ReturnLine>,
+}
+
+#[derive(Deserialize)]
+struct ReturnLine {
+    line_id: i64,
+    qty: i64,
+}
+
+async fn return_post(State(state): State<AppState>, Path(id): Path<i64>, Json(body): Json<ReturnBody>) -> ApiResult<Json<Value>> {
+    blocking(move || {
+        let mut conn = state.db.lock();
+        let tx = conn.transaction()?;
+        let items: Vec<(i64, i64)> = body.lines.iter().map(|l| (l.line_id, l.qty)).collect();
+        let saved = docs::return_sale(&tx, id, &items, &body.reason, today(), &now_string())?;
+        tx.commit()?;
+        log::info!("return {} of sale {id}", saved.number);
         Ok(Json(json!(saved)))
     })
     .await

@@ -38,3 +38,7 @@ What went wrong or almost did, and the rule that came out of it. The first part 
 - **`h()` must flatten nested arrays fully** (`flat(Infinity)`): a settings tab built with `map(kvRow)` put "[object HTMLSpanElement]" on screen.
 - **Remove the demo data only after the stand is stopped** (`stand.ps1 start -Fresh`); deleting it while the program runs leaves the old database in place and the checks count yesterday's products.
 - **A slow card can overwrite the next screen**: the document card loaded after the operator had already opened the editor and replaced it. Every screen that waits for the server checks that it is still the one asked for (`S.pane !== pane`) before drawing.
+- **SQL with quotes must not pass through a shell-quoted script**: `node -e '...'` in Bash dropped the single quotes of `IN ('sale', 'return_sale')` and four tests failed with "no such column: sale". Write such edits with the editor tool or a script file.
+- **`h()` treats 0 as a value**: `disabled: list.length && ...` gave `disabled="0"` and greyed out "Cobrar". Pass booleans to boolean attributes.
+- **Money text from `Intl.NumberFormat` uses a no-break space before "€"**: compare with it (or normalise it) in screen checks.
+- **Close the headless browser through the protocol and wait for it to exit** before removing its profile; killing it left locked files once.

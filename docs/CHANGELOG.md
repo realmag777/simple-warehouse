@@ -2,6 +2,13 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## v0.3-sales (stage 3)
+
+- The counter ("Vender", F2): a large scan field with the focus, lines with − / + quantity, price (PVP prefilled, a change is highlighted and logged), line discount and amount; discount on the total; customer; payment buttons (efectivo, tarjeta, Bizum, otro as enabled in Ajustes); change for cash; "Cobrar" by click or F9 only; the last sale stays on screen with "Nota de venta" and "Ver".
+- Selling beyond the computed stock is allowed with a warning on the line and after charging (or refused when Ajustes, Stock says so).
+- Returns from the sale's card: everything (the sale is cancelled by a reversing return) or some units (a partial return, migration 4); links between a sale and its returns.
+- Sales note (nota de venta) PDF; top bar figures: sales today, sales this month, margin this month, stock value, low stock (opens its chip with the same count).
+
 ## v0.2-stock-in (stage 2)
 
 - Database version 3: documents and document lines (the stock ledger), view `v_stock`.

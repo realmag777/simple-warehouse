@@ -23,6 +23,8 @@ const S = {
 // ---------------------------------------------------------------- helpers
 
 function t(key, args) {
+  // Singular form when the count is exactly one ("1 unidad", not "1 unidades").
+  if (args && (String(args.n) === '1' || String(args.units) === '1') && Object.prototype.hasOwnProperty.call(S.dict, key + '_one')) key += '_one';
   let text = Object.prototype.hasOwnProperty.call(S.dict, key) ? S.dict[key] : key;
   if (args) {
     for (const name of Object.keys(args)) text = text.split('{' + name + '}').join(String(args[name]));

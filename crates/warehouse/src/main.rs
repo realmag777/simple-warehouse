@@ -8,9 +8,11 @@
 mod app;
 mod config;
 mod db;
+mod docpdf;
 mod fmt;
 mod i18n;
 mod logger;
+mod lots;
 mod logo;
 mod media;
 mod paths;

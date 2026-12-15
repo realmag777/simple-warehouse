@@ -478,6 +478,23 @@ async function loadOverview() {
 
 // Save the list as it is on screen (filter and search) as a PDF file.
 async function printList() {
+  // Products: the list on screen or the valued stock list by category.
+  if (S.view === 'products') {
+    const choice = await new Promise((resolve) => openModal({
+      title: t('list.print'),
+      body: h('p', null, t('print.choose')),
+      buttons: [
+        { label: t('print.stock_valued'), value: 'stock' },
+        { label: t('print.this_list'), value: 'list', primary: true },
+      ],
+      onClose: resolve,
+    }));
+    if (!choice) return;
+    if (choice === 'stock') {
+      try { await download('/api/print/stock.pdf', 'inventario-' + S.boot.today + '.pdf'); } catch (err) { showError(err); }
+      return;
+    }
+  }
   if (!S.visible.length) { toast(t('list.none_match'), true); return; }
   const l = cur();
   const query = l.query.trim();

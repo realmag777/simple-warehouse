@@ -12,7 +12,76 @@ type Migration = fn(&Transaction) -> rusqlite::Result<()>;
 const BASELINE_VERSION: i64 = 1;
 
 /// Changes made after the baseline; the first one brings version 2.
-const MIGRATIONS: &[Migration] = &[catalog];
+const MIGRATIONS: &[Migration] = &[catalog, ledger];
+
+/// Version 3: documents and their lines, the stock ledger. The stock of a
+/// product is the sum of `qty` of its lines (+ in, − out) in every document
+/// except orders. A document is never deleted once it is a past day's: it is
+/// reversed by another document that carries the opposite lines
+/// (`cancels` / `cancelled_by`). Numbers run per kind and year without gaps.
+fn ledger(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        r#"
+        CREATE TABLE documents (
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind           TEXT NOT NULL CHECK (kind IN ('receipt', 'sale', 'return_sale', 'return_supplier',
+                                                         'adjustment', 'count', 'order')),
+            year           INTEGER NOT NULL,
+            number         INTEGER NOT NULL,
+            date           TEXT NOT NULL,
+            supplier_id    INTEGER REFERENCES suppliers(id),
+            customer       TEXT NOT NULL DEFAULT '',
+            customer_ref   TEXT NOT NULL DEFAULT '',
+            payment        TEXT NOT NULL DEFAULT '',
+            supplier_doc   TEXT NOT NULL DEFAULT '',
+            reason         TEXT NOT NULL DEFAULT '',
+            notes          TEXT NOT NULL DEFAULT '',
+            total_cents    INTEGER NOT NULL DEFAULT 0,
+            discount_cents INTEGER NOT NULL DEFAULT 0,
+            status         TEXT NOT NULL DEFAULT 'done',
+            cancels        INTEGER REFERENCES documents(id),
+            cancelled_by   INTEGER REFERENCES documents(id),
+            order_id       INTEGER REFERENCES documents(id),
+            created_at     TEXT NOT NULL,
+            updated_at     TEXT NOT NULL,
+            UNIQUE (kind, year, number)
+        );
+        CREATE INDEX documents_date ON documents(date);
+        CREATE INDEX documents_supplier ON documents(supplier_id);
+
+        CREATE TABLE document_lines (
+            id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            document_id      INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+            position         INTEGER NOT NULL DEFAULT 0,
+            product_id       INTEGER NOT NULL REFERENCES products(id),
+            qty              INTEGER NOT NULL,
+            unit_cost_cents  INTEGER NOT NULL DEFAULT 0,
+            unit_price_cents INTEGER NOT NULL DEFAULT 0,
+            list_price_cents INTEGER NOT NULL DEFAULT 0,
+            discount_cents   INTEGER NOT NULL DEFAULT 0,
+            lot              TEXT NOT NULL DEFAULT '',
+            expiry           TEXT
+        );
+        CREATE INDEX lines_document ON document_lines(document_id);
+        CREATE INDEX lines_product ON document_lines(product_id);
+
+        CREATE VIEW v_stock AS
+        SELECT p.id AS product_id,
+               coalesce(m.stock, 0) AS stock,
+               max(coalesce(m.stock, 0), 0) * p.avg_cost_cents AS value_cents,
+               m.last_move AS last_move,
+               m.last_sale AS last_sale
+        FROM products p
+        LEFT JOIN (
+            SELECT l.product_id, sum(l.qty) AS stock, max(d.date) AS last_move,
+                   max(CASE WHEN d.kind = 'sale' THEN d.date END) AS last_sale
+            FROM document_lines l JOIN documents d ON d.id = l.document_id
+            WHERE d.kind <> 'order'
+            GROUP BY l.product_id
+        ) m ON m.product_id = p.id;
+        "#,
+    )
+}
 
 /// Version 2: categories, suppliers and products. Money in integer cents.
 /// A barcode is unique when it is not empty; the internal code (`sku`) is

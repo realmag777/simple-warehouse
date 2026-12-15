@@ -29,3 +29,17 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 - **Cards save with "Guardar" (and Ctrl+S); leaving a changed card asks "Guardar / Descartar / Cancelar".** A card is a deliberate edit, unlike a sale, which saves itself on "Cobrar".
 - **Business settings (Empresa, Ventas, Stock) live in the database (`meta`)**, so they travel with backups; `settings.json` keeps only what is needed before the database opens.
 - **A barcode typed or scanned into the product search opens that product; an unknown code offers a new product with the code filled in.**
+
+## Stock in (stage 2)
+
+- **Cancelling keeps both documents in the ledger.** The reversing document carries the opposite lines with the same costs and prices, and stock is the sum of all lines except orders. This gives the spec's result for a whole cancellation, also works for partial returns, and keeps the month of the return in the statistics. The original is marked `cancelled_by`, the reversal `cancels`; neither can be cancelled again.
+- **A receipt is corrected by a correcting receipt (kind `receipt`, negative lines), numbered in the same series** (E…), as the spec asks.
+- **Returns to the supplier enter the average-cost formula as a negative purchase at their unit cost**, so the value of the remaining stock stays right when a unit goes back at a price different from the average.
+- **"Same day" means the day the document was saved** (its `created_at`), not its date: a receipt dated two days back but typed today can still be edited today. The year of a document cannot change in an edit (the number would leave a gap).
+- **The average cost is replayed from the purchases in date order** after every receipt, edit or cancellation, instead of being adjusted step by step, so an edit gives the same average as if the receipt had been typed right the first time. Lines of sales, adjustments and counts keep the cost of their moment.
+- **Number prefixes**: E receipt, V sale (configurable), D return of a sale, DP return to the supplier, A adjustment, I stock count, P order; `E2026-0001`.
+- **Adjustments have a direction** (out / in) and one of the five reasons of the spec; their lines take the average cost.
+- **The editors keep a draft in the browser** until the document is saved, so leaving a half-typed receipt loses nothing; a same-day edit asks before discarding.
+- **PDFs are kept in `documentos\<kind>\<year>\<number>.pdf`.** "Imprimir" opens the file with the PDF program (never in development builds or with `ALMACEN_NO_OPEN`, so tests open no windows); "PDF" downloads it.
+- **The document list shows the last 30 days by default** with a period selector (today, 7 days, 30 days, this month, last month, this year, everything, dates…); a search looks through every date.
+- **The valued stock list (inventario valorado) is reached from the printer button of the product list**, grouped by category in the order of Ajustes, Categorías, with subtotals.

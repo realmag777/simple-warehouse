@@ -10,13 +10,7 @@ A small stock program for the counter of a gym that sells supplements and access
 
 It is built the same way as the gym's members program and shares its look, so the two feel like siblings on the same computer.
 
-## Video guide (Spanish)
-
-[![Almacén · guía en vídeo](docs/video/almacen-guia-es.png)](https://realmag777.github.io/simple-warehouse/video/)
-
-**[Watch the guide (3 min 15 s)](https://realmag777.github.io/simple-warehouse/video/)**: new supplier, new product, receiving goods with and without a barcode scanner, selling with and without it (card or cash with change), documents, stock adjustments, a customer return, an order to a supplier, a stock count.
-
-A 1-minute version (supplier, receive, sell) is on the same page. The files themselves are in [docs/video](docs/video/). Spanish subtitles (`.srt`) are next to each video. Everything shown is the program's own demo data. How the videos are made: `tools/promo/README.md`.
+It opens in a simple mode: a start screen with three big buttons (sell, receive goods, what the staff take) and only the everyday fields. Ajustes, General switches to the complete mode with orders, statistics, lots, discounts and every filter.
 
 ## Quick start (development)
 

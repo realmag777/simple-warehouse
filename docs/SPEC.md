@@ -106,6 +106,10 @@ Tabs like Sparta's: General (club name, logo, language, port, start with Windows
 - Backups and self-update exactly as in Sparta (section 2).
 - Import of an existing product list from CSV/Excel (S): name, barcode, cost, PVP, stock. A dry-run report first, then apply. The owner may keep his current list in a notebook or Excel; ask (section 15).
 
+### 3.11 Simple mode and staff consumption (added after the owner's first look)
+- Simple mode, on by default, switched in Ajustes, General: the start screen has three big buttons (Vender F2, Recibir mercancía F3, Personal F4) and small ones (find a product, new product, new supplier); the top bar shows only Ventas hoy and Stock bajo; Pedir, Estadísticas, the rarer list filters, the lot code on receipts (the expiry date stays), the line discount, the total discount and the customer on sales are hidden. Nothing is lost: switching it off shows everything again.
+- Personal: the owner keeps a list of people (staff, family). Somebody taps their name, scans or searches what they take and presses Apuntar. Each record is an adjustment "consumo" in the person's name: stock goes down at average cost, sales and their figures do not change. Each person has a folder: what they took in a month, at sale price and at cost; a record is cancelled from the document card like any other. People can be renamed or taken off the list; their records stay.
+
 ## 4. Screens
 
 The layout is Sparta's, unchanged: a 48 px top bar, a left column with the list, a right pane with the card. Modals for short tasks, a toast for every result ("Venta guardada", "Recepción guardada: 12 unidades"). Everything fits 1366x768 without scrolling the page.

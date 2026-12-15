@@ -162,6 +162,7 @@ registerView('products', {
   sorts: [['name', 'sort.name'], ['stock', 'sort.stock'], ['price', 'sort.price'], ['category', 'sort.category'], ['location', 'sort.location']],
   // As in the members program: "Activos" first, "Todos" next.
   filters: ['active', 'all', 'low', 'out', 'expiring', 'idle', 'inactive'],
+  simpleFilters: ['active', 'all', 'low', 'out', 'expiring'],
   searchFilter: 'all',
   match(p, filter, hasQuery) {
     const category = S.productCategory || '';

@@ -42,6 +42,7 @@ registerView('documents', {
   searchModes: [['number', 'search.by_number'], ['party', 'search.by_party']],
   sorts: [['newest', 'sort.newest'], ['oldest', 'sort.oldest'], ['total', 'sort.total']],
   filters: ['all', 'sale', 'receipt', 'adjustment', 'returns', 'order'],
+  simpleFilters: ['all', 'sale', 'receipt', 'adjustment'],
   match(d, filter, hasQuery) {
     if (!hasQuery) {
       const [from, to] = periodRange(S.docPeriod || '30d');
@@ -67,7 +68,7 @@ registerView('documents', {
     return (a, b) => (a.date > b.date ? -1 : a.date < b.date ? 1 : b.id - a.id);
   },
   row(d) {
-    const party = d.party || (d.kind === 'adjustment' ? t('reason.' + d.reason) : '');
+    const party = d.kind === 'adjustment' && d.party ? t('staff.took', { name: d.party }) : d.party || (d.kind === 'adjustment' ? t('reason.' + d.reason) : '');
     const state = d.cancelled_by ? t('doc.cancelled') : d.cancels ? t('doc.reversal') : (d.kind === 'order' ? t('order.status_' + d.status) : '');
     return {
       initials: KIND_SHORT[d.kind],
@@ -143,7 +144,7 @@ async function afterDocumentSaved(id) {
 function docParty(doc) {
   if (['receipt', 'return_supplier', 'order'].includes(doc.kind)) return doc.supplier || '';
   if (['sale', 'return_sale'].includes(doc.kind)) return [doc.customer, doc.customer_ref].filter(Boolean).join(' · ');
-  if (doc.kind === 'adjustment') return t('reason.' + doc.reason);
+  if (doc.kind === 'adjustment') return doc.person ? t('staff.took', { name: doc.person }) : t('reason.' + doc.reason);
   return doc.reason || '';
 }
 
@@ -520,7 +521,10 @@ function editorBody(pane) {
       h('div', { class: 'picker-row-wrap' }, picker, cfg.newProduct ? h('button', { class: 'btn', type: 'button', onclick: async () => { const p = await quickProduct(''); if (p) addLine(pane, p, 1); } }, t('edit.new_product')) : null),
       data.lines.length
         ? h('div', { class: 'scroll editor-scroll' }, h('table', { class: 'tbl' },
-          h('thead', null, h('tr', null, heads.map((x, i) => h('th', { class: i >= 1 && i <= 3 ? 'num' : '' }, x)))),
+          h('thead', null, h('tr', null, heads.map((x, i) => h('th', {
+            // The lot column of a receipt is hidden in simple mode (see lotCells).
+            class: (i >= 1 && i <= 3 ? 'num' : '') + (withLots && cfg.lots && i === 4 ? ' full-only' : ''),
+          }, x)))),
           h('tbody', null, lines)))
         : h('p', { class: 'muted pad' }, t('edit.no_lines')),
       totals,

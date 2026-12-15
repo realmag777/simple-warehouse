@@ -109,6 +109,8 @@ pub struct DocInput {
     pub source_id: Option<i64>,
     /// An order prepared by Claude: a draft until confirmed on screen.
     pub draft: bool,
+    /// What a person of the gym took: an adjustment "consumo" in their name.
+    pub person_id: Option<i64>,
     pub lines: Vec<LineInput>,
 }
 
@@ -165,6 +167,8 @@ pub struct Doc {
     pub cancelled_by: Option<i64>,
     pub order_id: Option<i64>,
     pub source_id: Option<i64>,
+    pub person_id: Option<i64>,
+    pub person: Option<String>,
     pub created_at: String,
     pub updated_at: String,
     pub lines: Vec<Line>,
@@ -172,7 +176,7 @@ pub struct Doc {
 
 const DOC_COLUMNS: &str = "d.id, d.kind, d.year, d.number, d.date, d.supplier_id, s.name, d.customer, d.customer_ref, d.payment,
      d.supplier_doc, d.reason, d.notes, d.total_cents, d.discount_cents, d.status, d.cancels, d.cancelled_by, d.order_id,
-     d.created_at, d.updated_at, d.source_id";
+     d.created_at, d.updated_at, d.source_id, d.person_id, pe.name";
 
 fn doc_row(r: &Row, prefix_sales: &str) -> rusqlite::Result<Doc> {
     let kind: String = r.get(1)?;
@@ -202,6 +206,8 @@ fn doc_row(r: &Row, prefix_sales: &str) -> rusqlite::Result<Doc> {
         created_at: r.get(19)?,
         updated_at: r.get(20)?,
         source_id: r.get(21)?,
+        person_id: r.get(22)?,
+        person: r.get(23)?,
         lines: Vec::new(),
     })
 }
@@ -210,7 +216,10 @@ pub fn get(conn: &Connection, id: i64) -> Result<Doc> {
     let sales = crate::config::sales(conn)?;
     let mut doc = conn
         .query_row(
-            &format!("SELECT {DOC_COLUMNS} FROM documents d LEFT JOIN suppliers s ON s.id = d.supplier_id WHERE d.id = ?1"),
+            &format!(
+                "SELECT {DOC_COLUMNS} FROM documents d LEFT JOIN suppliers s ON s.id = d.supplier_id
+                 LEFT JOIN people pe ON pe.id = d.person_id WHERE d.id = ?1"
+            ),
             [id],
             |r| doc_row(r, &sales.prefix),
         )
@@ -266,17 +275,20 @@ pub fn list(conn: &Connection) -> rusqlite::Result<Vec<ListRow>> {
     let mut stmt = conn.prepare(
         "SELECT d.id, d.kind, d.year, d.number, d.date, coalesce(s.name, ''), d.customer, d.reason, d.supplier_id,
                 d.total_cents, d.status, d.cancels, d.cancelled_by,
-                (SELECT count(*) FROM document_lines l WHERE l.document_id = d.id), d.payment
-         FROM documents d LEFT JOIN suppliers s ON s.id = d.supplier_id ORDER BY d.date DESC, d.id DESC",
+                (SELECT count(*) FROM document_lines l WHERE l.document_id = d.id), d.payment, coalesce(pe.name, '')
+         FROM documents d LEFT JOIN suppliers s ON s.id = d.supplier_id LEFT JOIN people pe ON pe.id = d.person_id
+         ORDER BY d.date DESC, d.id DESC",
     )?;
     let rows = stmt.query_map([], |r| {
         let kind: String = r.get(1)?;
         let supplier: String = r.get(5)?;
         let customer: String = r.get(6)?;
         let reason: String = r.get(7)?;
+        let person: String = r.get(15)?;
         let party = match kind.as_str() {
             "receipt" | "return_supplier" | "order" => supplier,
             "sale" | "return_sale" => customer,
+            "adjustment" => person,
             _ => String::new(),
         };
         Ok(ListRow {
@@ -352,7 +364,10 @@ fn stored_lines(conn: &Connection, kind: &str, lines: &[LineInput]) -> Result<Ve
         let (qty, cost, price, list_price) = match kind {
             "receipt" | "order" => (line.qty, line.unit_cost_cents.unwrap_or(p.cost), 0, 0),
             "return_supplier" => (-line.qty, line.unit_cost_cents.unwrap_or(p.cost), 0, 0),
-            "adjustment" | "count" => (line.qty, p.avg, 0, 0),
+            // The sale price of the moment is kept on adjustments: what a person
+            // takes is also shown at what it would have cost at the counter.
+            "adjustment" => (line.qty, p.avg, 0, p.price),
+            "count" => (line.qty, p.avg, 0, 0),
             "sale" => (-line.qty, p.avg, line.unit_price_cents.unwrap_or(p.price), p.price),
             "return_sale" => (line.qty, line.unit_cost_cents.unwrap_or(p.avg), line.unit_price_cents.unwrap_or(p.price), p.price),
             _ => return Err(bad("error.kind_unknown")),
@@ -422,6 +437,15 @@ fn check_header(conn: &Connection, input: &DocInput, today: NaiveDate) -> Result
     }
     if input.kind == "adjustment" && !REASONS.contains(&input.reason.as_str()) {
         return Err(bad("error.reason_required"));
+    }
+    if let Some(person) = input.person_id {
+        if input.kind != "adjustment" || input.reason != "consumo" {
+            return Err(bad("error.person_only_consumo"));
+        }
+        let active: Option<bool> = conn.query_row("SELECT active FROM people WHERE id = ?1", [person], |r| r.get(0)).optional()?;
+        if active != Some(true) {
+            return Err(bad("error.person_unknown"));
+        }
     }
     if input.kind == "sale" {
         let methods = crate::config::sales(conn)?;
@@ -508,8 +532,8 @@ pub fn create(conn: &Connection, input: &DocInput, today: NaiveDate, now: &str) 
     let supplier = if matches!(kind, "receipt" | "return_supplier" | "order") { input.supplier_id } else { None };
     conn.execute(
         "INSERT INTO documents(kind, year, number, date, supplier_id, customer, customer_ref, payment, supplier_doc, reason, notes,
-                               total_cents, discount_cents, status, source_id, order_id, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?17)",
+                               total_cents, discount_cents, status, source_id, order_id, person_id, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?18, ?17, ?17)",
         params![
             kind,
             year,
@@ -527,7 +551,8 @@ pub fn create(conn: &Connection, input: &DocInput, today: NaiveDate, now: &str) 
             status,
             if kind == "return_sale" { input.source_id } else { None },
             if kind == "receipt" { input.order_id } else { None },
-            now
+            now,
+            input.person_id
         ],
     )?;
     let id = conn.last_insert_rowid();
@@ -673,8 +698,8 @@ pub fn cancel(conn: &Connection, id: i64, reason: &str, today: NaiveDate, now: &
     let number = next_number(conn, kind, year)?;
     conn.execute(
         "INSERT INTO documents(kind, year, number, date, supplier_id, customer, customer_ref, payment, supplier_doc, reason, notes,
-                               total_cents, discount_cents, status, cancels, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, '', ?11, ?12, 'done', ?13, ?14, ?14)",
+                               total_cents, discount_cents, status, cancels, person_id, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, '', ?11, ?12, 'done', ?13, ?15, ?14, ?14)",
         params![
             kind,
             year,
@@ -689,7 +714,8 @@ pub fn cancel(conn: &Connection, id: i64, reason: &str, today: NaiveDate, now: &
             -doc.total_cents,
             -doc.discount_cents,
             id,
-            now
+            now,
+            doc.person_id
         ],
     )?;
     let new_id = conn.last_insert_rowid();

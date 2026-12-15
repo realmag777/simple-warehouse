@@ -13,7 +13,7 @@ const c = checker();
 const nb = (s) => s.split(String.fromCharCode(160)).join(' ');
 
 try {
-  await page.goto('http://127.0.0.1:8787/');
+  await page.open('http://127.0.0.1:8787/');
   await page.waitFor('typeof S !== "undefined" && S.boot && document.querySelectorAll("#list .row").length > 5');
 
   await c.step('the seeded demo: 120 products, chips and figures agree', async () => {

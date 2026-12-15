@@ -2,6 +2,15 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## v0.8-simple (stage 8, after the first look at the gym)
+
+- Simple mode, on by default (Ajustes, General): a start screen with three big buttons (Vender, Recibir mercancía, Personal), two figures on the top bar, fewer filters, no lot code, line discount, total discount or customer on the everyday screens; switching it off shows everything.
+- Personal (F4): a list of people of the gym; a person taps their name, scans what they take and presses Apuntar; stock goes down, sales are not touched; a folder per person with what they took each month at sale price and at cost; rename, take off the list, put back.
+- Database version 6: table `people`, `documents.person_id`; adjustments keep the sale price of the moment.
+- The document list and card name the person ("Consumo de Javi").
+- "1 unidad", "1 ud.", "1 unit" instead of the plural for a count of one.
+- Screen check `tools/e2e/stage8.mjs`; stages 0-7 open the program in the complete mode.
+
 ## v0.7-extras (stage 7)
 
 - Price labels: A4 sheets of 3 × 8 (70 × 37 mm) with name, flavour/size, PVP and an EAN-13 / EAN-8 / Code 128 barcode drawn in the PDF (decoded back with a barcode reader in the check); from the product card, the product list and a receipt; start position on a used sheet.

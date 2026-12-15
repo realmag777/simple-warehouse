@@ -103,7 +103,7 @@ function saleBody(pane) {
         h('div', { class: 'muted small' }, p.sku + ' · ', h('span', { class: isShort ? 'short-stock' : '' }, isShort ? t('sale.short', { n: qtyText(p.stock) }) : stockText(p.stock)))),
       h('td', { class: 'num nowrap' }, minus, qty, plus),
       h('td', { class: 'num' }, priceBox, line.price !== null && line.price !== p.price_cents ? h('div', { class: 'muted small' }, t('sale.pvp') + ' ' + money(p.price_cents)) : null),
-      h('td', { class: 'num' }, disc),
+      h('td', { class: 'num full-only' }, disc),
       h('td', { class: 'num amount' }, money(amount)),
       h('td', null, h('button', { class: 'icon-x', type: 'button', title: t('edit.remove_line'), onclick: () => { sale.lines.splice(index, 1); keepSale(sale); renderPane(); } }, '×')));
   });
@@ -152,13 +152,13 @@ function saleBody(pane) {
       sale.lines.length
         ? h('div', { class: 'scroll sale-scroll' }, h('table', { class: 'tbl' },
           h('thead', null, h('tr', null, h('th', null, t('lines.product')), h('th', { class: 'num' }, t('lines.qty')), h('th', { class: 'num' }, t('lines.price')),
-            h('th', { class: 'num' }, t('lines.discount')), h('th', { class: 'num' }, t('lines.amount')), h('th'))),
+            h('th', { class: 'num full-only' }, t('lines.discount')), h('th', { class: 'num' }, t('lines.amount')), h('th'))),
           h('tbody', null, rows)))
         : h('p', { class: 'muted pad big-hint' }, t('sale.empty'))),
     h('div', { class: 'panel sale-foot' },
       h('div', { class: 'sale-extra' },
-        h('label', { class: 'mini' }, t('sale.customer'), customer, window.memberLookupButton ? window.memberLookupButton(pane) : null),
-        h('label', { class: 'mini' }, t('sale.discount_total'), discount),
+        h('label', { class: 'mini full-only' }, t('sale.customer'), customer, window.memberLookupButton ? window.memberLookupButton(pane) : null),
+        h('label', { class: 'mini full-only' }, t('sale.discount_total'), discount),
         sale.payment === 'cash' ? h('label', { class: 'mini' }, t('sale.given'), given, change) : null),
       h('div', { class: 'sale-pay' },
         h('div', { class: 'sale-total' }, h('span', { class: 'k' }, t('sale.total', { n: qtyText(totals.units) })), h('span', { class: 'v' }, money(totals.total))),

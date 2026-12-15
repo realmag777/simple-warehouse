@@ -78,6 +78,28 @@ impl Default for Stock {
     }
 }
 
+/// Ajustes, General: how much of the program the screens show.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Interface {
+    /// Simple mode (the default): big buttons for selling, receiving and
+    /// what the staff take; orders, statistics, lots, discounts and the
+    /// rarer filters stay out of sight until switched off.
+    pub simple: bool,
+}
+
+impl Default for Interface {
+    fn default() -> Self {
+        Interface { simple: true }
+    }
+}
+
+pub const INTERFACE: &str = "interface";
+
+pub fn interface(conn: &Connection) -> rusqlite::Result<Interface> {
+    Ok(db::meta_json(conn, INTERFACE)?.unwrap_or_default())
+}
+
 pub const COMPANY: &str = "company";
 pub const SALES: &str = "sales";
 pub const STOCK: &str = "stock";

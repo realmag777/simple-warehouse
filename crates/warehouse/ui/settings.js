@@ -63,6 +63,17 @@ registerSettings('general', 'set.general', async (box, reload) => {
       showError(err);
     }
   });
+  // Simple mode switches at once: the screens are drawn again.
+  const simple = h('input', { type: 'checkbox', checked: S.simple });
+  simple.addEventListener('change', async () => {
+    try {
+      await api('PUT', '/api/settings/interface', { simple: simple.checked });
+      location.reload();
+    } catch (err) {
+      simple.checked = S.simple;
+      showError(err);
+    }
+  });
   const logoFile = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/svg+xml,image/webp', hidden: true });
   logoFile.addEventListener('change', async () => {
     const file = logoFile.files[0];
@@ -88,6 +99,7 @@ registerSettings('general', 'set.general', async (box, reload) => {
   setChildren(box,
     h('div', { class: 'kv' },
       kvRow('set.club_name', name),
+      kvRow('set.simple', h('label', { class: 'check' }, simple, t('set.simple')), 'set.simple_help'),
       kvRow('set.logo', h('span', { class: 'logo-line' },
         h('img', { class: 'brand-icon', src: 'logo?' + Date.now(), alt: '' }),
         h('button', { class: 'btn small', type: 'button', onclick: () => logoFile.click() }, t('set.logo_change')),

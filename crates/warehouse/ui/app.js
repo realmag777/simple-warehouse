@@ -261,7 +261,7 @@ function renderFigures() {
     ['top.margin_month', money(f.margin_month_cents), f.margin_month_cents < 0 ? 'bad' : '', null],
     ['top.stock_value', money(f.stock_value_cents), '', null],
     ['top.low_stock', String(f.low_stock), f.low_stock > 0 ? 'bad' : '', 'low'],
-  ];
+  ].filter(([label]) => !S.simple || label === 'top.sales_today' || label === 'top.low_stock');
   setChildren(box, ...items.map(([label, value, cls, chip]) =>
     h('button', {
       class: 'figure ' + cls,
@@ -361,10 +361,15 @@ function computeVisible() {
   S.visible = list;
 }
 
+// Simple mode shows only the everyday filters of a list.
+function viewFilters(v) {
+  return S.simple && v.simpleFilters ? v.simpleFilters : v.filters;
+}
+
 function renderChips() {
   const v = view();
   const l = cur();
-  setChildren($('chips'), ...v.filters.map((f) =>
+  setChildren($('chips'), ...viewFilters(v).map((f) =>
     h('button', {
       class: 'chip' + (l.filter === f ? ' active' : ''),
       type: 'button',
@@ -543,10 +548,28 @@ async function showPane(pane) {
 function renderPane() {
   const el = $('cardPane');
   if (!S.pane || !PANES[S.pane.kind]) {
-    setChildren(el, h('div', { class: 'card-empty' }, t('card.empty_' + S.view)));
+    renderHome(el);
     return;
   }
   Promise.resolve(PANES[S.pane.kind].render(S.pane, el)).catch(showError);
+}
+
+// The start screen: what is done every day, as big buttons.
+function renderHome(el) {
+  const tile = (cls, letter, label, hint, onclick) => h('button', { class: 'home-tile ' + cls, type: 'button', onclick },
+    h('span', { class: 'avatar doc big ' + cls }, letter),
+    h('span', { class: 'home-text' }, h('span', { class: 'home-label' }, t(label)), h('span', { class: 'home-hint' }, t(hint))));
+  const small = (label, onclick) => h('button', { class: 'btn home-small', type: 'button', onclick }, t(label));
+  const create = (key) => () => { showView(key); view().create(); };
+  setChildren(el, h('div', { class: 'home' },
+    h('div', { class: 'home-tiles' },
+      tile('sale', 'V', 'home.sell', 'home.sell_hint', () => window.openSale && openSale()),
+      tile('receipt', 'E', 'home.receive', 'home.receive_hint', () => window.openEditor && openEditor('receipt')),
+      tile('staff', '☺', 'home.staff', 'home.staff_hint', () => window.openStaff && openStaff())),
+    h('div', { class: 'home-row' },
+      small('home.find', () => { showView('products'); $('search').focus(); }),
+      small('home.new_product', create('products')),
+      small('home.new_supplier', create('suppliers')))));
 }
 
 // --------------------------------------------------------------- keyboard
@@ -601,6 +624,8 @@ function onListKey(event) {
 async function start() {
   S.boot = await api('GET', '/api/bootstrap');
   S.dict = S.boot.dict || {};
+  S.simple = Boolean(S.boot.simple);
+  document.body.classList.toggle('simple', S.simple);
   document.documentElement.lang = S.boot.language || 'es';
   moneyFormat = new Intl.NumberFormat('es-ES', { style: 'currency', currency: S.boot.currency || 'EUR', useGrouping: 'always' });
   moneyFormatShort = new Intl.NumberFormat('es-ES', { style: 'currency', currency: S.boot.currency || 'EUR', maximumFractionDigits: 0, useGrouping: 'always' });

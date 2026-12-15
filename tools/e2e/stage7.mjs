@@ -39,7 +39,7 @@ async function mcp(lines) {
 const toolText = (answer) => JSON.parse(answer.result.content[0].text);
 
 try {
-  await page.goto('http://127.0.0.1:8787/');
+  await page.open('http://127.0.0.1:8787/');
   await page.waitFor('typeof S !== "undefined" && S.boot && document.querySelectorAll("#list .row").length > 5');
 
   await c.step('price labels from the product card', async () => {

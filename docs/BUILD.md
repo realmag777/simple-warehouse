@@ -30,7 +30,7 @@ The static C runtime (`.cargo/config.toml`) lets the exe start on a clean Window
 powershell -ExecutionPolicy Bypass -File tools\e2e\stand.ps1 start -Fresh      # empty demo database
 node tools\e2e\stage1.mjs                                                         # stages 0 to 5 start empty
 powershell -ExecutionPolicy Bypass -File tools\e2e\stand.ps1 start -Seed 120      # the seeded demo
-node tools\e2e\stage6.mjs
+node tools\e2e\stage6.mjs                                                         # 7 and 8 too, each on a new seeded demo
 powershell -ExecutionPolicy Bypass -File tools\e2e\stand.ps1 stop
 powershell -ExecutionPolicy Bypass -File tools\e2e\update-test.ps1               # self-update of a release build
 ```

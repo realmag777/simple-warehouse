@@ -85,6 +85,7 @@ pub async fn blocking<T: Send + 'static>(work: impl FnOnce() -> ApiResult<T> + S
 mod backup_api;
 mod catalog_api;
 mod extras_api;
+mod people_api;
 pub mod docs_api;
 mod print_api;
 mod reports_api;
@@ -117,6 +118,7 @@ pub fn router(state: AppState) -> Router {
         .merge(reports_api::routes())
         .merge(backup_api::routes())
         .merge(extras_api::routes())
+        .merge(people_api::routes())
         .fallback(static_file)
         .layer(middleware::from_fn_with_state(state.clone(), local_only))
         .with_state(state)
@@ -202,6 +204,7 @@ async fn bootstrap(State(state): State<AppState>) -> ApiResult<Json<Value>> {
         "language": state.dict.language(),
         "languages": state.dict.languages(),
         "dict": state.dict.as_json(),
+        "simple": crate::config::interface(&state.db.lock())?.simple,
     })))
 }
 

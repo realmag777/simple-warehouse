@@ -18,6 +18,7 @@ pub fn routes() -> Router<AppState> {
         .route("/api/settings/company", get(company_get).put(company_put))
         .route("/api/settings/sales", get(sales_get).put(sales_put))
         .route("/api/settings/stock", get(stock_get).put(stock_put))
+        .route("/api/settings/interface", get(interface_get).put(interface_put))
         .route("/api/settings/logo", post(logo_post).layer(DefaultBodyLimit::max(3 * 1024 * 1024)))
 }
 
@@ -133,6 +134,16 @@ async fn sales_put(State(state): State<AppState>, Json(body): Json<config::Sales
     }
     let before = json!(config::sales(&state.db.lock())?);
     save_meta(&state, config::SALES, before, &body)?;
+    Ok(Json(json!(body)))
+}
+
+async fn interface_get(State(state): State<AppState>) -> ApiResult<Json<Value>> {
+    Ok(Json(json!(config::interface(&state.db.lock())?)))
+}
+
+async fn interface_put(State(state): State<AppState>, Json(body): Json<config::Interface>) -> ApiResult<Json<Value>> {
+    let before = json!(config::interface(&state.db.lock())?);
+    save_meta(&state, config::INTERFACE, before, &body)?;
     Ok(Json(json!(body)))
 }
 

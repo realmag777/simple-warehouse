@@ -12,7 +12,25 @@ type Migration = fn(&Transaction) -> rusqlite::Result<()>;
 const BASELINE_VERSION: i64 = 1;
 
 /// Changes made after the baseline; the first one brings version 2.
-const MIGRATIONS: &[Migration] = &[catalog, ledger, partial_returns, lots];
+const MIGRATIONS: &[Migration] = &[catalog, ledger, partial_returns, lots, staff];
+
+/// Version 6: people of the gym (staff, family) and what each one takes.
+/// What a person takes is an adjustment "consumo" that names the person
+/// (`documents.person_id`); its cancellation names the same person.
+fn staff(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE TABLE people (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            name       TEXT NOT NULL,
+            active     INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+         );
+         CREATE UNIQUE INDEX people_name ON people(name COLLATE NOCASE);
+         ALTER TABLE documents ADD COLUMN person_id INTEGER REFERENCES people(id);
+         CREATE INDEX documents_person ON documents(person_id);",
+    )
+}
 
 /// Version 5: lots and expiry dates. A receipt line with a lot or an expiry
 /// date creates a lot; units leave lots through `lot_moves` (sales oldest

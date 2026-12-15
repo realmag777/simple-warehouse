@@ -24,7 +24,7 @@ async function fill(values) {
 }
 
 try {
-  await page.goto('http://127.0.0.1:8787/');
+  await page.open('http://127.0.0.1:8787/');
   await page.waitFor('typeof S !== "undefined" && S.boot && document.querySelector("#list .list-empty, #list .row")');
 
   await c.step('categories are added in Ajustes', async () => {

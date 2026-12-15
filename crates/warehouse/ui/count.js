@@ -13,7 +13,8 @@ window.lotCells = function lotCells(line, pane) {
     lot.addEventListener('input', () => { line.lot = lot.value; persist(pane); });
     const expiry = h('input', { type: 'date', value: line.expiry || '' });
     expiry.addEventListener('change', () => { line.expiry = expiry.value; persist(pane); });
-    return [h('td', null, lot), h('td', null, expiry)];
+    // The lot code is for the complete mode; the expiry date stays in both.
+    return [h('td', { class: 'full-only' }, lot), h('td', null, expiry)];
   }
   if (pane.doc === 'adjustment') {
     const lots = (pane.lots && pane.lots[line.product_id]) || [];

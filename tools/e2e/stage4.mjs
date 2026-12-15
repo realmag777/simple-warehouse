@@ -12,7 +12,7 @@ const c = checker();
 const product = (name) => `S.lists.products.items.find(p => p.name + (p.variant ? ' · ' + p.variant : '') === ${JSON.stringify(name)})`;
 
 try {
-  await page.goto('http://127.0.0.1:8787/');
+  await page.open('http://127.0.0.1:8787/');
   await page.waitFor('typeof S !== "undefined" && S.boot && document.querySelector("#list .list-empty, #list .row")');
   await page.eval(`(async () => {
     const sup = await api('POST', '/api/suppliers', { name: 'Nutri Levante Distribuciones S.L.', active: true });

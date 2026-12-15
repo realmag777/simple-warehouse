@@ -72,6 +72,14 @@ export async function launch({ width = 1366, height = 768, port = 9341 } = {}) {
       await sleep(400);
       await page.waitFor('document.readyState === "complete"');
     },
+    // Open the program in the given interface mode (stages 0-7 check the
+    // complete mode, stage 8 the simple one), then load it again.
+    async open(url, { simple = false } = {}) {
+      await page.goto(url);
+      await page.waitFor('typeof api === "function"');
+      await page.eval(`api('PUT', '/api/settings/interface', { simple: ${simple} })`);
+      await page.goto(url);
+    },
     async eval(expression) {
       const res = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
       if (res.exceptionDetails) throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
@@ -112,7 +120,7 @@ export async function launch({ width = 1366, height = 768, port = 9341 } = {}) {
       await sleep(200);
     },
     async key(key) {
-      const codes = { Enter: 13, Escape: 27, ArrowDown: 40, ArrowUp: 38, F2: 113, F3: 114, F9: 120, Tab: 9 };
+      const codes = { Enter: 13, Escape: 27, ArrowDown: 40, ArrowUp: 38, F2: 113, F3: 114, F4: 115, F9: 120, Tab: 9 };
       const base = { key, code: key, windowsVirtualKeyCode: codes[key] || 0 };
       await send('Input.dispatchKeyEvent', { type: 'keyDown', ...base, text: key === 'Enter' ? '\r' : undefined });
       await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });

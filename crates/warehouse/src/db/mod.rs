@@ -10,6 +10,7 @@ use rusqlite::{Connection, OptionalExtension};
 pub mod audit;
 pub mod catalog;
 pub mod docs;
+pub mod people;
 pub(crate) mod schema;
 
 pub struct Db {

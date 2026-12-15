@@ -12,7 +12,7 @@ const c = checker();
 const nb = (s) => s.split(String.fromCharCode(160)).join(' ');
 
 try {
-  await page.goto('http://127.0.0.1:8787/');
+  await page.open('http://127.0.0.1:8787/');
   await page.waitFor('typeof S !== "undefined" && S.boot && document.querySelector("#list .list-empty, #list .row")');
   // Two months of history: receipts, sales by card and cash, a return.
   await page.eval(`(async () => {

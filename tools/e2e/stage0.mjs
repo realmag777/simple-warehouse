@@ -8,7 +8,7 @@ mkdirSync(shots, { recursive: true });
 const page = await launch();
 const c = checker();
 try {
-  await page.goto('http://127.0.0.1:8787/');
+  await page.open('http://127.0.0.1:8787/');
   await page.waitFor('document.querySelector("#clubName").textContent.length > 0');
   c.ok(await page.eval('document.title') === 'Almacén · Sparta Club ' + await page.eval('S.boot.version'), 'window title names program, club and version');
   c.ok(await page.eval('!document.querySelector("#demoBadge").hidden'), 'DEMO badge shown');

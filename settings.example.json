@@ -1,0 +1,20 @@
+{
+  "port": 8787,
+  "autostart": true,
+  "open_browser_on_start": true,
+  "club_name": "Sparta Club",
+  "logo_path": "assets/logo.svg",
+  "update_dir": "",
+  "currency": "EUR",
+  "backup": {
+    "dirs": [],
+    "hour": 13,
+    "keep_daily": 30,
+    "keep_monthly": 12,
+    "password": ""
+  },
+  "mcp": {
+    "enabled": false
+  },
+  "sparta_url": "http://127.0.0.1:8777"
+}

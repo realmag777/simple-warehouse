@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["crates/warehouse"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+publish = false
+license = "MIT"
+authors = ["Rostislav Sofronov (realmag777) <https://realmag777.com>"]
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+codegen-units = 4
+strip = true
+
+# Dependencies (SQLite, image codecs, zlib) are built optimized even in debug
+# builds: they never change and unoptimized code is slow.
+[profile.dev.package."*"]
+opt-level = 2

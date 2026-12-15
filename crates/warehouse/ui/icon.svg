@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Almacén">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a8bff"/>
+      <stop offset="1" stop-color="#005fd1"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <!-- a crate seen from above-front: lid, left face, right face, tape -->
+  <path fill="#fff" d="M32 10 53 19.500 32 29 11 19.500z"/>
+  <path fill="#fff" fill-opacity=".92" d="M10 23.500 30 32.500V55L10 46z"/>
+  <path fill="#fff" fill-opacity=".72" d="M54 23.500 34 32.500V55L54 46z"/>
+  <path fill="#005fd1" d="M23.500 14.300 44 23.600l-3.600 1.600-20.500-9.300z"/>
+  <path fill="#005fd1" fill-opacity=".55" d="M40.400 25.200 44 23.600v8.800l-3.600 1.600z"/>
+</svg>

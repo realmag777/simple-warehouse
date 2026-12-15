@@ -1,0 +1,36 @@
+# Lessons
+
+What went wrong or almost did, and the rule that came out of it. The first part comes from the members program that runs on the same club computer; the second part is from building this one.
+
+## Taken over from the members program
+
+### The club computer
+
+- **Windows 10 Home 1803, never updated since 2019.** Its old Edge cannot show the interface: the program opens Chrome or the new Edge as an app window, and the page itself says "install Chrome" in an old browser.
+- **It is switched off at night.** Anything "on a date" (backups, daily snapshots) runs when the program starts and on the hour while it runs, never only at midnight.
+- **No logins on the club's computers** (GitHub, accounts). Work travels on USB sticks or through the shared folder.
+- **Updates must never touch the data.** The exe replaces itself; the database changes only through migrations; the previous exe and database are kept for every update.
+- **Network share access**: anonymous access to a Windows 10 Home share fails ("Error de sistema 5"). A dedicated local user with a random password, stored on the other computer with `cmdkey`, solved it.
+- **The database is plain SQLite**, never encrypted: a club must always be able to open its own data, and the program must start on any replacement computer.
+
+### The interface
+
+- **"Guardar" was forgotten** after an action. Here a sale is saved by "Cobrar" itself; there is no separate save.
+- **Searching hid things**: an item filtered out by the chip in use did not appear. Search looks through everything; a selector chooses what it searches in.
+- **A green message must come at once** after an action, and the screen must show the new state immediately.
+- **Watch empty values in comparisons**: two empty strings are equal (an empty barcode must never match another empty barcode).
+- Old demo servers kept serving old code during checks: stop them before testing (`tools\e2e\stand.ps1 stop`).
+
+### Numbering
+
+- File names must be valid on Windows (no `<>:"/\|?*`, no trailing dot or space): `safe_name`.
+- Numbers run per year without gaps; a "first number" continues another program's numbering only for the very first document; every new year starts at 1.
+- A document made outside the program would take a number the program gives again: make them in the program.
+
+### Privacy
+
+- Real data (product lists, invoices, prices from real documents, names, photos) only under `run\`. Check `git status` before every commit.
+
+## Met while building this program
+
+- **Number literals in generated text**: one editing tool turned `2.03` into `2.030` inside an SVG path. Harmless there, but copy exact strings (SVG paths, expected values in tests) from the source file with a script, not by retyping.

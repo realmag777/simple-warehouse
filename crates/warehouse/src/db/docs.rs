@@ -107,6 +107,8 @@ pub struct DocInput {
     pub order_id: Option<i64>,
     /// The sale a partial return comes from.
     pub source_id: Option<i64>,
+    /// An order prepared by Claude: a draft until confirmed on screen.
+    pub draft: bool,
     pub lines: Vec<LineInput>,
 }
 
@@ -498,7 +500,11 @@ pub fn create(conn: &Connection, input: &DocInput, today: NaiveDate, now: &str) 
     let year = chrono::Datelike::year(&date) as i64;
     let number = next_number(conn, kind, year)?;
     let total: i64 = lines.iter().map(|l| line_money(kind, l)).sum();
-    let status = if kind == "order" { "open" } else { "done" };
+    let status = match kind {
+        "order" if input.draft => "draft",
+        "order" => "open",
+        _ => "done",
+    };
     let supplier = if matches!(kind, "receipt" | "return_supplier" | "order") { input.supplier_id } else { None };
     conn.execute(
         "INSERT INTO documents(kind, year, number, date, supplier_id, customer, customer_ref, payment, supplier_doc, reason, notes,
@@ -569,7 +575,7 @@ pub fn update(conn: &Connection, id: i64, input: &DocInput, today: NaiveDate, no
     if before.kind != input.kind {
         return Err(bad("error.kind_unknown"));
     }
-    let open_order = before.kind == "order" && before.status == "open";
+    let open_order = before.kind == "order" && matches!(before.status.as_str(), "open" | "draft");
     if !open_order {
         if !matches!(before.kind.as_str(), "receipt" | "adjustment" | "return_supplier") {
             return Err(ApiError::conflict("error.doc_not_editable"));
@@ -645,7 +651,7 @@ pub fn cancel(conn: &Connection, id: i64, reason: &str, today: NaiveDate, now: &
         return Err(ApiError::conflict("error.doc_not_editable"));
     }
     if doc.kind == "order" {
-        if doc.status != "open" {
+        if !matches!(doc.status.as_str(), "open" | "draft") {
             return Err(ApiError::conflict("error.doc_not_editable"));
         }
         conn.execute("UPDATE documents SET status = 'cancelled', reason = ?1, updated_at = ?2 WHERE id = ?3", params![reason.trim(), now, id])?;
@@ -707,12 +713,23 @@ pub fn cancel(conn: &Connection, id: i64, reason: &str, today: NaiveDate, now: &
     Ok(saved)
 }
 
+/// Confirm a draft order (made through Claude): it becomes an open order.
+pub fn confirm_draft(conn: &Connection, id: i64, now: &str) -> Result<()> {
+    let doc = get(conn, id)?;
+    if doc.kind != "order" || doc.status != "draft" {
+        return Err(ApiError::conflict("error.doc_not_editable"));
+    }
+    conn.execute("UPDATE documents SET status = 'open', updated_at = ?1 WHERE id = ?2", params![now, id])?;
+    audit::record(conn, now, "document", Some(id), "confirm", None, Some(&json!({ "number": doc.display })))?;
+    Ok(())
+}
+
 /// Whether the interface may offer "Editar" on this document today.
 pub fn can_edit(doc: &Doc, today: NaiveDate) -> bool {
     if doc.cancelled_by.is_some() || doc.cancels.is_some() {
         return false;
     }
-    (doc.kind == "order" && doc.status == "open")
+    (doc.kind == "order" && matches!(doc.status.as_str(), "open" | "draft"))
         || (matches!(doc.kind.as_str(), "receipt" | "adjustment" | "return_supplier") && editable_today(doc, today))
 }
 
@@ -1184,6 +1201,31 @@ pub(crate) mod tests {
         create(&conn, &input, today(), NOW).unwrap();
         assert_eq!(get(&conn, saved.id).unwrap().status, "received");
         assert_eq!(crate::stock::stock_of(&conn, whey).unwrap(), 4);
+    }
+
+    #[test]
+    fn a_draft_order_waits_for_confirmation() {
+        let db = Db::memory();
+        let conn = db.lock();
+        let (supplier, whey, _) = setup(&conn);
+        let input = DocInput {
+            kind: "order".into(),
+            date: "2026-12-15".into(),
+            supplier_id: Some(supplier),
+            draft: true,
+            lines: vec![LineInput { product_id: whey, qty: 4, ..Default::default() }],
+            ..Default::default()
+        };
+        let saved = create(&conn, &input, today(), NOW).unwrap();
+        assert_eq!(get(&conn, saved.id).unwrap().status, "draft");
+        assert!(can_edit(&get(&conn, saved.id).unwrap(), today()));
+        confirm_draft(&conn, saved.id, NOW).unwrap();
+        assert_eq!(get(&conn, saved.id).unwrap().status, "open");
+        assert_eq!(confirm_draft(&conn, saved.id, NOW).unwrap_err().message, "error.doc_not_editable");
+        // A draft can also be thrown away.
+        let other = create(&conn, &input, today(), NOW).unwrap();
+        cancel(&conn, other.id, "", today(), NOW).unwrap();
+        assert_eq!(get(&conn, other.id).unwrap().status, "cancelled");
     }
 
     #[test]

@@ -84,6 +84,7 @@ pub async fn blocking<T: Send + 'static>(work: impl FnOnce() -> ApiResult<T> + S
 
 mod backup_api;
 mod catalog_api;
+mod extras_api;
 pub mod docs_api;
 mod print_api;
 mod reports_api;
@@ -115,6 +116,7 @@ pub fn router(state: AppState) -> Router {
         .merge(docs_api::routes())
         .merge(reports_api::routes())
         .merge(backup_api::routes())
+        .merge(extras_api::routes())
         .fallback(static_file)
         .layer(middleware::from_fn_with_state(state.clone(), local_only))
         .with_state(state)
@@ -155,6 +157,10 @@ async fn local_only(State(state): State<AppState>, request: Request, next: Next)
         .unwrap_or(false);
     if from_mcp && !settings.mcp.enabled {
         return ApiError { status: StatusCode::FORBIDDEN, message: state.dict.t("mcp.disabled") }.into_response();
+    }
+    // Claude may read, and prepare a draft order; nothing else.
+    if from_mcp && request.method() != axum::http::Method::GET && request.uri().path() != "/api/mcp/draft-order" {
+        return ApiError { status: StatusCode::FORBIDDEN, message: state.dict.t("mcp.read_only") }.into_response();
     }
     next.run(request).await
 }

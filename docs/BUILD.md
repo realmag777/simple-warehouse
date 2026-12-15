@@ -58,6 +58,7 @@ From 1.0.0 on, every build sent to the club raises the last number of the versio
 | `--seed-demo [N]` | make `data-demo\` anew with N fictional products (default 120) and a year of history, then exit |
 | `--import-products <file> [--apply]` | plan of a product import from CSV or Excel (`logs\import-products-plan.txt`); with `--apply` (program closed) writes it (`logs\import-products-applied.txt`) |
 | `--check-db` | integrity check and stock recount (products below zero, average costs against a replay, lots against stock), written to `logs\check-db.txt` |
+| `--mcp` | MCP server on stdin/stdout for Claude Desktop (needs the program running and `mcp.enabled`) |
 | `--after-update` | internal, used by the self-update |
 
 Environment: `ALMACEN_NO_OPEN=1` keeps the program from opening PDFs with their program (automatic tests); development builds never open them.

@@ -35,6 +35,11 @@ If the members program already has a shared folder for its own updates, use the 
 
 `almacen.exe --seed-demo 120` makes `data-demo\` with 120 fictional products and a year of history; `almacen.exe --demo` opens it with the badge "DEMO". The demo never registers itself to start with Windows and is not backed up automatically.
 
+## Member lookup and Claude Desktop
+
+- **Member on a sale**: "Socio…" next to "Cliente" on the sale screen searches the members program running on the same computer (`sparta_url` in `settings.json`, `http://127.0.0.1:8777` by default) by member number or name. Read-only; if that program is closed, the search says so.
+- **Claude Desktop**: set `"mcp": { "enabled": true }` in `C:\Almacen\settings.json` and add to `claude_desktop_config.json`: `"almacen": { "command": "C:\\Almacen\\almacen.exe", "args": ["--mcp"] }`. Almacén must be running. Claude can read stock and sales and prepare a draft order, which appears in Documentos, Pedidos as "Borrador" until the owner confirms or cancels it.
+
 ## Logs
 
 `logs\almacen.log` (10 files of 5 MB at most). The first line of every start names the version. `--check-db` writes `logs\check-db.txt` (integrity, schema version, stock check).

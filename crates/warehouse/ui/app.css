@@ -716,3 +716,10 @@ input.invalid { border-color: var(--bad) !important; background: #fff3f2 !import
 .scroll.import-scroll { max-height: 230px; margin-top: 8px; }
 .tbl a { color: inherit; text-decoration: none; }
 .tbl a:hover { color: var(--accent); text-decoration: underline; }
+
+/* ---------- labels, member lookup ---------- */
+.scroll.labels-scroll { max-height: 330px; }
+.labels-scroll input.qty { width: 70px; height: 28px; text-align: right; }
+.member-lookup { display: flex; flex-direction: column; gap: 10px; min-width: 420px; }
+.member-lookup input { height: 34px; }
+.member-list { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; }

@@ -34,3 +34,6 @@ What went wrong or almost did, and the rule that came out of it. The first part 
 ## Met while building this program
 
 - **Number literals in generated text**: one editing tool turned `2.03` into `2.030` inside an SVG path. Harmless there, but copy exact strings (SVG paths, expected values in tests) from the source file with a script, not by retyping.
+- **PowerShell 5 rewrites UTF-8 files as mojibake**: `Get-Content` reads a file without BOM as ANSI and `Set-Content -Encoding utf8` writes it back with a BOM, so "Categorías" became "CategorÃ­as" and the screen check failed. Edit files with the editor tools or Node, never with PowerShell text cmdlets.
+- **`h()` must flatten nested arrays fully** (`flat(Infinity)`): a settings tab built with `map(kvRow)` put "[object HTMLSpanElement]" on screen.
+- **Remove the demo data only after the stand is stopped** (`stand.ps1 start -Fresh`); deleting it while the program runs leaves the old database in place and the checks count yesterday's products.

@@ -12,7 +12,65 @@ type Migration = fn(&Transaction) -> rusqlite::Result<()>;
 const BASELINE_VERSION: i64 = 1;
 
 /// Changes made after the baseline; the first one brings version 2.
-const MIGRATIONS: &[Migration] = &[];
+const MIGRATIONS: &[Migration] = &[catalog];
+
+/// Version 2: categories, suppliers and products. Money in integer cents.
+/// A barcode is unique when it is not empty; the internal code (`sku`) is
+/// always unique. `photo_version` is 0 without a photo (`fotos\<id>.jpg`)
+/// and grows with every new photo, so the interface never shows a stale one.
+fn catalog(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        r#"
+        CREATE TABLE categories (
+            id       INTEGER PRIMARY KEY AUTOINCREMENT,
+            name     TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            position INTEGER NOT NULL DEFAULT 0
+        );
+
+        CREATE TABLE suppliers (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            name          TEXT NOT NULL,
+            nif           TEXT NOT NULL DEFAULT '',
+            contact       TEXT NOT NULL DEFAULT '',
+            phone         TEXT NOT NULL DEFAULT '',
+            email         TEXT NOT NULL DEFAULT '',
+            web           TEXT NOT NULL DEFAULT '',
+            address       TEXT NOT NULL DEFAULT '',
+            payment_terms TEXT NOT NULL DEFAULT '',
+            delivery_days TEXT NOT NULL DEFAULT '',
+            notes         TEXT NOT NULL DEFAULT '',
+            active        INTEGER NOT NULL DEFAULT 1,
+            created_at    TEXT NOT NULL,
+            updated_at    TEXT NOT NULL
+        );
+
+        CREATE TABLE products (
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            sku            TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            ean            TEXT NOT NULL DEFAULT '',
+            name           TEXT NOT NULL,
+            brand          TEXT NOT NULL DEFAULT '',
+            variant        TEXT NOT NULL DEFAULT '',
+            category_id    INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+            supplier_id    INTEGER REFERENCES suppliers(id) ON DELETE SET NULL,
+            cost_cents     INTEGER NOT NULL DEFAULT 0,
+            avg_cost_cents INTEGER NOT NULL DEFAULT 0,
+            price_cents    INTEGER NOT NULL DEFAULT 0,
+            min_stock      INTEGER NOT NULL DEFAULT 0,
+            target_stock   INTEGER NOT NULL DEFAULT 0,
+            location       TEXT NOT NULL DEFAULT '',
+            photo_version  INTEGER NOT NULL DEFAULT 0,
+            notes          TEXT NOT NULL DEFAULT '',
+            active         INTEGER NOT NULL DEFAULT 1,
+            created_at     TEXT NOT NULL,
+            updated_at     TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX products_ean ON products(ean) WHERE ean <> '';
+        CREATE INDEX products_supplier ON products(supplier_id);
+        CREATE INDEX products_category ON products(category_id);
+        "#,
+    )
+}
 
 pub const LATEST_VERSION: i64 = BASELINE_VERSION + MIGRATIONS.len() as i64;
 

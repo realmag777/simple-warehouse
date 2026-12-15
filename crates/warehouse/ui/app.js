@@ -46,7 +46,7 @@ function h(tag, props, ...children) {
       else el.setAttribute(key, value === true ? '' : value);
     }
   }
-  for (const child of children.flat()) {
+  for (const child of children.flat(Infinity)) {
     if (child === null || child === undefined || child === false) continue;
     el.append(child.nodeType ? child : document.createTextNode(String(child)));
   }
@@ -310,7 +310,7 @@ const VIEW_ORDER = ['products', 'suppliers', 'documents'];
 
 function registerView(key, def) {
   VIEWS[key] = def;
-  S.lists[key] = { items: [], filter: def.filters[0], sort: def.sorts[0][0], searchBy: def.searchModes[0][0], query: '', cursor: -1, filterBeforeSearch: null };
+  S.lists[key] = { items: [], filter: def.defaultFilter || def.filters[0], sort: def.sorts[0][0], searchBy: def.searchModes[0][0], query: '', cursor: -1, filterBeforeSearch: null };
 }
 
 function cur() { return S.lists[S.view]; }

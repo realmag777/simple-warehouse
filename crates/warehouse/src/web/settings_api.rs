@@ -15,6 +15,9 @@ use crate::app::AppState;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/settings/general", get(general_get).put(general_put))
+        .route("/api/settings/company", get(company_get).put(company_put))
+        .route("/api/settings/sales", get(sales_get).put(sales_put))
+        .route("/api/settings/stock", get(stock_get).put(stock_put))
         .route("/api/settings/logo", post(logo_post).layer(DefaultBodyLimit::max(3 * 1024 * 1024)))
 }
 
@@ -88,4 +91,60 @@ async fn logo_post(State(state): State<AppState>, headers: HeaderMap, body: Byte
     state.update_settings(|s| s.logo_path = relative.clone());
     log::info!("club logo replaced: {}", target.display());
     Ok(Json(json!({ "logo_path": relative })))
+}
+
+// ------------------------------------------- settings kept in the database
+
+use crate::config;
+
+fn save_meta<T: serde::Serialize>(state: &AppState, key: &str, before: Value, value: &T) -> ApiResult<()> {
+    let conn = state.db.lock();
+    config::save(&conn, key, value)?;
+    let after = json!(value);
+    if before != after {
+        crate::db::audit::record(&conn, &crate::app::now_string(), "settings", None, key, Some(&before), Some(&after))?;
+    }
+    Ok(())
+}
+
+async fn company_get(State(state): State<AppState>) -> ApiResult<Json<Value>> {
+    Ok(Json(json!(config::company(&state.db.lock())?)))
+}
+
+async fn company_put(State(state): State<AppState>, Json(body): Json<config::Company>) -> ApiResult<Json<Value>> {
+    let mut body = body;
+    for field in [&mut body.name, &mut body.address, &mut body.phone, &mut body.email, &mut body.nif] {
+        *field = field.trim().to_string();
+    }
+    let before = json!(config::company(&state.db.lock())?);
+    save_meta(&state, config::COMPANY, before, &body)?;
+    Ok(Json(json!(body)))
+}
+
+async fn sales_get(State(state): State<AppState>) -> ApiResult<Json<Value>> {
+    Ok(Json(json!(config::sales(&state.db.lock())?)))
+}
+
+async fn sales_put(State(state): State<AppState>, Json(body): Json<config::Sales>) -> ApiResult<Json<Value>> {
+    let mut body = body;
+    body.prefix = body.prefix.trim().chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(6).collect();
+    if body.first_number < 1 {
+        return Err(ApiError::bad_request("error.number_invalid"));
+    }
+    let before = json!(config::sales(&state.db.lock())?);
+    save_meta(&state, config::SALES, before, &body)?;
+    Ok(Json(json!(body)))
+}
+
+async fn stock_get(State(state): State<AppState>) -> ApiResult<Json<Value>> {
+    Ok(Json(json!(config::stock(&state.db.lock())?)))
+}
+
+async fn stock_put(State(state): State<AppState>, Json(body): Json<config::Stock>) -> ApiResult<Json<Value>> {
+    if body.default_min_stock < 0 || body.expiring_days < 1 || body.idle_days < 1 {
+        return Err(ApiError::bad_request("error.qty_invalid"));
+    }
+    let before = json!(config::stock(&state.db.lock())?);
+    save_meta(&state, config::STOCK, before, &body)?;
+    Ok(Json(json!(body)))
 }

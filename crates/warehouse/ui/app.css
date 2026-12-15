@@ -551,3 +551,51 @@ code { font: 12px ui-monospace, Consolas, monospace; background: var(--fill-soft
 .kv input.narrow-num { width: 100px; }
 .set-actions { display: flex; gap: 8px; margin-top: 14px; align-items: center; flex-wrap: wrap; }
 .logo-line { display: inline-flex; align-items: center; gap: 10px; }
+
+/* Small helpers. */
+.muted { color: var(--muted); }
+.pad { padding: 6px 2px; margin: 0; }
+.nowrap { white-space: nowrap; }
+.tbl td.num.neg, .num.neg { color: var(--bad-text); }
+.tbl td.num.pos, .num.pos { color: var(--ok-text); }
+.tbl tr.dim td { color: var(--muted); }
+.scroll.short { max-height: 168px; }
+.cat-filter { height: 26px; font-size: 12px; max-width: 150px; }
+.fld input.money { text-align: right; }
+#marginBox.bad { color: var(--bad-text); }
+.avatar.big { width: 44px; height: 44px; font-size: 15px; flex: none; }
+
+/* Stock figures on the product card. */
+.stock-big { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0 6px; }
+.stock-big .k { color: var(--muted); font-size: 11px; }
+.stock-big .v { font-size: 24px; font-weight: 700; letter-spacing: -.4px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.stock-big .v.small { font-size: 17px; padding-top: 5px; }
+.stock-big .v.low { color: var(--warn-text); }
+.stock-big .v.out { color: var(--bad-text); }
+.stock-big .v.off { color: var(--muted); }
+.moves-panel { padding: 8px 12px; }
+.moves-panel h2 { margin-bottom: 4px; }
+.scroll.moves { max-height: 300px; }
+.kind-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 8px; background: var(--fill); color: var(--text-2); }
+.kind-tag.sale { background: rgba(90, 200, 250, .22); color: #0b6e9f; }
+.kind-tag.receipt { background: var(--ok-bg); color: var(--ok-text); }
+.kind-tag.adjustment, .kind-tag.count { background: var(--warn-bg); color: var(--warn-text); }
+.kind-tag.return_sale, .kind-tag.return_supplier { background: var(--bad-bg); color: var(--bad-text); }
+.kind-tag.order { background: rgba(126, 87, 194, .16); color: #5e35b1; }
+
+/* Supplier card: products and purchases side by side. */
+.two-panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.year-totals { display: flex; gap: 14px; flex-wrap: wrap; color: var(--text-2); margin-bottom: 6px; }
+.mini-bars { display: flex; align-items: flex-end; gap: 3px; height: 70px; margin-bottom: 8px; }
+.mini-bar { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; height: 100%; }
+.mini-bar .bar-box { flex: 1 1 auto; width: 100%; display: flex; align-items: flex-end; }
+.mini-bar i { display: block; width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 1px; }
+.mini-bar span { font-size: 9.5px; color: var(--muted); }
+
+/* Settings extras. */
+.method-toggles { display: inline-flex; gap: 14px; flex-wrap: wrap; }
+.set-scroll { max-height: 330px; overflow-y: auto; }
+.set-line .used { width: 64px; }
+/* Cards of this program have longer labels than the members card. */
+.card.wl .fld { grid-template-columns: 104px minmax(0, 1fr); }
+.cat-filter { max-width: 170px; }

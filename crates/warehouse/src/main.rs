@@ -6,12 +6,17 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod app;
+mod config;
 mod db;
+mod fmt;
 mod i18n;
 mod logger;
 mod logo;
+mod media;
 mod paths;
+mod pdf;
 mod settings;
+mod stock;
 mod web;
 mod winutil;
 
@@ -74,7 +79,7 @@ fn main() {
     logger::init(&paths.logs, "almacen");
     // The first line of every start names the version.
     log::info!(
-        "Almacén {} starting in {}{}",
+        "Almacen (Simple Warehouse) {} starting in {}{}",
         env!("CARGO_PKG_VERSION"),
         paths.base.display(),
         if args.demo { " (demo)" } else { "" }

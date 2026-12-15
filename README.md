@@ -10,6 +10,14 @@ A small stock program for the counter of a gym that sells supplements and access
 
 It is built the same way as the gym's members program and shares its look, so the two feel like siblings on the same computer.
 
+## Video guide (Spanish)
+
+[![Almacén · guía en vídeo](docs/video/almacen-guia-es.png)](docs/video/almacen-guia-es.mp4)
+
+**[Watch the guide (3 min 15 s)](docs/video/almacen-guia-es.mp4)**: new supplier, new product, receiving goods with and without a barcode scanner, selling with and without it (card or cash with change), documents, stock adjustments, a customer return, an order to a supplier, a stock count.
+
+A 1-minute version (supplier, receive, sell): [almacen-tutorial-1min-es.mp4](docs/video/almacen-tutorial-1min-es.mp4). Spanish subtitles (`.srt`) are next to each video in `docs/video/`. Everything shown is the program's own demo data. How the videos are made: `tools/promo/README.md`.
+
 ## Quick start (development)
 
 ```powershell

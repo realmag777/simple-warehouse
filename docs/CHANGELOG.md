@@ -2,6 +2,16 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## v0.1-catalog (stage 1)
+
+- Database version 2: categories, suppliers, products (money in cents, unique internal code, unique barcode when present).
+- Products: list with photo, stock dot, PVP; search by name, barcode, internal code or supplier; sort by name, stock, PVP, category, location; chips Todos, Activos (default), Stock bajo, Sin stock, Caducan pronto, Sin movimiento, Inactivos; category filter; a scanned barcode opens its product or offers a new one.
+- Product card: name, brand, flavour/size, category, barcode (check digit verified), internal code (generated when empty), location, supplier, purchase price, PVP, average cost, margin (€ and %), minimum and "order up to" stock, active, notes, photo (resized to 600 px), stock and value, movements panel, "Duplicar", history of changes, "Eliminar" only without movements.
+- Supplier card: details, terms, notes, active; its products; purchases panel (filled from stage 2).
+- Ajustes: Empresa, Ventas (payment methods, note prefix, first number), Stock (default minimum, expiring days, idle days, selling without stock), Categorías (add, rename, order, delete).
+- Every change goes to the audit log, field by field; "Guardar" + Ctrl+S with a leave guard.
+- The printer button saves the list on screen as an A4 PDF.
+
 ## v0.0-shell (stage 0)
 
 - New repository: README, MIT licence, `.gitignore`, `CLAUDE.md`, the specification in `docs/SPEC.md`.

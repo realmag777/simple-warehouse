@@ -98,3 +98,113 @@ registerSettings('general', 'set.general', async (box, reload) => {
     h('div', { class: 'set-actions' }, h('button', { class: 'btn primary', type: 'button', onclick: save }, t('app.save'))),
     h('p', { class: 'set-help' }, t('set.version', { v: S.boot.version })));
 });
+
+// ---------------------------------------------------------------- Empresa
+
+registerSettings('company', 'set.company', async (box) => {
+  const data = await api('GET', '/api/settings/company');
+  const fields = ['name', 'address', 'phone', 'email', 'nif'];
+  const inputs = {};
+  for (const f of fields) inputs[f] = h('input', { type: 'text', class: 'grow', value: data[f] || '' });
+  const save = async () => {
+    const body = {};
+    for (const f of fields) body[f] = inputs[f].value;
+    try { await api('PUT', '/api/settings/company', body); toastOk(t('app.saved')); } catch (err) { showError(err); }
+  };
+  setChildren(box,
+    h('p', { class: 'set-help' }, t('set.company_help')),
+    h('div', { class: 'kv' }, fields.map((f) => kvRow('set.company_' + f, inputs[f], f === 'nif' ? 'set.optional' : null))),
+    h('div', { class: 'set-actions' }, h('button', { class: 'btn primary', type: 'button', onclick: save }, t('app.save'))));
+});
+
+// ----------------------------------------------------------------- Ventas
+
+registerSettings('sales', 'set.sales', async (box) => {
+  const data = await api('GET', '/api/settings/sales');
+  const methods = ['cash', 'card', 'bizum', 'other'];
+  const toggles = {};
+  for (const m of methods) toggles[m] = h('input', { type: 'checkbox', checked: data[m] });
+  const prefix = h('input', { type: 'text', class: 'narrow-num', value: data.prefix, maxlength: '6' });
+  const first = h('input', { type: 'number', class: 'narrow-num', min: '1', value: String(data.first_number) });
+  const save = async () => {
+    const body = { prefix: prefix.value, first_number: Number(first.value) || 1 };
+    for (const m of methods) body[m] = toggles[m].checked;
+    try { await api('PUT', '/api/settings/sales', body); toastOk(t('app.saved')); } catch (err) { showError(err); }
+  };
+  setChildren(box,
+    h('div', { class: 'kv' },
+      kvRow('set.sales_methods', h('span', { class: 'method-toggles' },
+        methods.map((m) => h('label', { class: 'check' }, toggles[m], t('pay.' + m))))),
+      kvRow('set.sales_prefix', prefix, 'set.sales_prefix_help'),
+      kvRow('set.sales_first', first, 'set.sales_first_help')),
+    h('div', { class: 'set-actions' }, h('button', { class: 'btn primary', type: 'button', onclick: save }, t('app.save'))));
+});
+
+// ------------------------------------------------------------------ Stock
+
+registerSettings('stock', 'set.stock', async (box) => {
+  const data = await api('GET', '/api/settings/stock');
+  const minStock = h('input', { type: 'number', class: 'narrow-num', min: '0', value: String(data.default_min_stock) });
+  const expiring = h('input', { type: 'number', class: 'narrow-num', min: '1', value: String(data.expiring_days) });
+  const idle = h('input', { type: 'number', class: 'narrow-num', min: '1', value: String(data.idle_days) });
+  const sell = h('select', null,
+    h('option', { value: 'yes' }, t('set.sell_yes')),
+    h('option', { value: 'no' }, t('set.sell_no')));
+  sell.value = data.sell_without_stock ? 'yes' : 'no';
+  const save = async () => {
+    try {
+      await api('PUT', '/api/settings/stock', {
+        default_min_stock: Number(minStock.value) || 0,
+        expiring_days: Number(expiring.value) || 30,
+        idle_days: Number(idle.value) || 90,
+        sell_without_stock: sell.value === 'yes',
+      });
+      await loadCatalog();
+      toastOk(t('app.saved'));
+    } catch (err) { showError(err); }
+  };
+  setChildren(box,
+    h('div', { class: 'kv' },
+      kvRow('set.stock_min', minStock, 'set.stock_min_help'),
+      kvRow('set.stock_expiring', expiring, 'set.days'),
+      kvRow('set.stock_idle', idle, 'set.days'),
+      kvRow('set.stock_sell', sell)),
+    h('div', { class: 'set-actions' }, h('button', { class: 'btn primary', type: 'button', onclick: save }, t('app.save'))));
+});
+
+// ------------------------------------------------------------- Categorías
+
+registerSettings('categories', 'set.categories', async (box, reload) => {
+  const data = await api('GET', '/api/categories');
+  const add = h('input', { type: 'text', class: 'grow', placeholder: t('set.category_new') });
+  const create = async () => {
+    try { await api('POST', '/api/categories', { name: add.value }); await loadCatalog(); reload(); } catch (err) { showError(err); }
+  };
+  add.addEventListener('keydown', (e) => { if (e.key === 'Enter') create(); });
+  const line = (c, index) => {
+    const name = h('input', { type: 'text', class: 'grow', value: c.name });
+    const rename = async () => {
+      try { await api('PUT', '/api/categories/' + c.id, { name: name.value }); await loadCatalog(); toastOk(t('app.saved')); } catch (err) { showError(err); }
+    };
+    const move = async (delta) => {
+      try { await api('POST', '/api/categories/' + c.id + '/move', { delta }); await loadCatalog(); reload(); } catch (err) { showError(err); }
+    };
+    const remove = async () => {
+      const yes = await confirmModal(t('set.category_delete'), t('set.category_delete_text', { name: c.name, n: c.products }), t('app.delete'));
+      if (!yes) return;
+      try { await api('DELETE', '/api/categories/' + c.id); await loadCatalog(); reload(); } catch (err) { showError(err); }
+    };
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') rename(); });
+    return h('div', { class: 'set-line' },
+      h('button', { class: 'btn small', type: 'button', disabled: index === 0, title: t('set.move_up'), onclick: () => move(-1) }, '↑'),
+      h('button', { class: 'btn small', type: 'button', disabled: index === data.categories.length - 1, title: t('set.move_down'), onclick: () => move(1) }, '↓'),
+      name,
+      h('span', { class: 'used' }, t('set.category_products', { n: c.products })),
+      h('button', { class: 'btn small', type: 'button', onclick: rename }, t('app.save')),
+      h('button', { class: 'btn small danger', type: 'button', onclick: remove }, t('app.delete')));
+  };
+  setChildren(box,
+    h('div', { class: 'set-scroll' }, data.categories.map(line)),
+    h('hr'),
+    h('div', { class: 'set-line' }, add, h('button', { class: 'btn small', type: 'button', onclick: create }, t('app.add'))));
+});

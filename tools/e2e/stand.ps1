@@ -1,13 +1,14 @@
 # Development stand: copies the debug build into run\stand\ and starts it on
 # the demo database without a browser window; or stops it.
 #
-#   powershell -ExecutionPolicy Bypass -File tools\e2e\stand.ps1 start [-Seed 120]
+#   powershell -ExecutionPolicy Bypass -File tools\e2e\stand.ps1 start [-Seed 120] [-Fresh]
 #   powershell -ExecutionPolicy Bypass -File tools\e2e\stand.ps1 stop
 #
 # Only the stand's own process is stopped (matched by its full path).
 param(
     [string]$Action = "start",
     [int]$Seed = 0,
+    [switch]$Fresh,
     [string]$Build = "debug"
 )
 
@@ -26,6 +27,8 @@ if ($Action -eq "stop") { Stop-Stand; exit 0 }
 
 Stop-Stand
 Start-Sleep -Milliseconds 300
+# -Fresh starts from an empty demo database.
+if ($Fresh) { Remove-Item (Join-Path $stand "data-demo") -Recurse -Force -ErrorAction SilentlyContinue }
 New-Item -ItemType Directory -Force $stand | Out-Null
 Copy-Item (Join-Path $repo "target\$Build\almacen.exe") $exe -Force
 if (-not (Test-Path (Join-Path $stand "settings.json"))) {

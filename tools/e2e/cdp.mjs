@@ -119,10 +119,15 @@ export async function launch({ width = 1366, height = 768, port = 9341 } = {}) {
       await sleep(150);
     },
     async close() {
+      try { await send('Browser.close'); } catch { /* already gone */ }
       try { ws.close(); } catch { /* closed */ }
+      // Wait for the browser to let go of its profile, then remove it.
+      await Promise.race([new Promise((r) => child.once('exit', r)), sleep(5000)]);
       child.kill();
-      await sleep(600);
-      rmSync(profile, { recursive: true, force: true });
+      for (let attempt = 0; attempt < 20; attempt++) {
+        try { rmSync(profile, { recursive: true, force: true }); return; } catch { await sleep(300); }
+      }
+      console.log('WARN: could not remove the browser profile ' + profile);
     },
   };
   return page;

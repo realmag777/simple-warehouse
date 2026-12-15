@@ -12,7 +12,17 @@ type Migration = fn(&Transaction) -> rusqlite::Result<()>;
 const BASELINE_VERSION: i64 = 1;
 
 /// Changes made after the baseline; the first one brings version 2.
-const MIGRATIONS: &[Migration] = &[catalog, ledger];
+const MIGRATIONS: &[Migration] = &[catalog, ledger, partial_returns];
+
+/// Version 4: a partial return of a sale (some of its units) points to the
+/// sale it comes from (`source_id`); a whole return is a cancellation
+/// (`cancels` / `cancelled_by`) as before.
+fn partial_returns(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "ALTER TABLE documents ADD COLUMN source_id INTEGER REFERENCES documents(id);
+         CREATE INDEX documents_source ON documents(source_id);",
+    )
+}
 
 /// Version 3: documents and their lines, the stock ledger. The stock of a
 /// product is the sum of `qty` of its lines (+ in, − out) in every document

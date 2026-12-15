@@ -165,14 +165,16 @@ registerPane('document', {
     if (view.receipt_id) badges.push(h('a', { class: 'badge ok link', href: '#', onclick: (e) => { e.preventDefault(); showDocument(view.receipt_id); } }, t('order.received_in', { n: view.receipt_number })));
     if (doc.order_id) badges.push(h('a', { class: 'badge link', href: '#', onclick: (e) => { e.preventDefault(); showDocument(doc.order_id); } }, t('order.from', { n: view.order_number })));
 
-    const canCancel = !doc.cancelled_by && !doc.cancels && !(doc.kind === 'order' && doc.status !== 'open');
+    const canCancel = !doc.cancelled_by && !doc.cancels && doc.kind !== 'return_sale' && !(doc.kind === 'order' && doc.status !== 'open');
+    if (doc.source_id) badges.push(h('a', { class: 'badge warn link', href: '#', onclick: (e) => { e.preventDefault(); showDocument(doc.source_id); } }, t('doc.return_of', { n: view.source_number })));
+    for (const r of view.returns || []) badges.push(h('a', { class: 'badge blocked link', href: '#', onclick: (e) => { e.preventDefault(); showDocument(r.id); } }, t('doc.partial_return', { n: r.number })));
     const actions = [
       h('button', { class: 'btn', type: 'button', onclick: () => download('/api/documents/' + doc.id + '/pdf', doc.display + '.pdf').catch(showError) }, t('doc.pdf')),
       h('button', { class: 'btn', type: 'button', onclick: () => printDocument(doc.id) }, t('doc.print')),
       view.audit.length ? h('button', { class: 'btn', type: 'button', onclick: () => auditModal(t('card.history_of', { name: doc.display }), view.audit) }, t('card.history')) : null,
       DOC_ACTIONS.map((a) => a.show(doc, view) ? h('button', { class: 'btn' + (a.primary ? ' primary' : ''), type: 'button', onclick: () => a.run(doc, view) }, t(a.key)) : null),
       view.can_edit ? h('button', { class: 'btn', type: 'button', onclick: () => openEditor(doc.kind, doc) }, t('doc.edit')) : null,
-      canCancel ? h('button', { class: 'btn danger', type: 'button', onclick: () => cancelDocument(doc) }, t(doc.kind === 'sale' ? 'doc.cancel_sale' : 'doc.cancel')) : null,
+      canCancel ? h('button', { class: 'btn danger', type: 'button', onclick: () => (doc.kind === 'sale' && window.saleReturn ? window.saleReturn(doc) : cancelDocument(doc)) }, t(doc.kind === 'sale' ? 'doc.cancel_sale' : 'doc.cancel')) : null,
     ];
 
     const head = h('div', { class: 'card-head' },

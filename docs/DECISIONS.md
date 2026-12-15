@@ -43,3 +43,14 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 - **PDFs are kept in `documentos\<kind>\<year>\<number>.pdf`.** "Imprimir" opens the file with the PDF program (never in development builds or with `ALMACEN_NO_OPEN`, so tests open no windows); "PDF" downloads it.
 - **The document list shows the last 30 days by default** with a period selector (today, 7 days, 30 days, this month, last month, this year, everything, dates…); a search looks through every date.
 - **The valued stock list (inventario valorado) is reached from the printer button of the product list**, grouped by category in the order of Ajustes, Categorías, with subtotals.
+
+## Sales (stage 3)
+
+- **A sale is saved by "Cobrar" (click or F9) and nothing else**; Enter in the scan field only adds a line, so a scanner can never charge by accident. The sale being made is kept in the browser until it is charged.
+- **The payment method is chosen with large buttons, the first enabled one preselected** (efectivo by default). For cash an optional "Entregado" field shows the change; it is not stored.
+- **A changed price is logged per line** in the audit log (`price_change`, list price → price charged) and the line keeps both prices, so the sales note and the statistics show what was charged.
+- **A discount on the total is spread over the lines by amount** (the last line takes the rounding rest): margins per product stay right and partial returns give back the right share.
+- **Returns: returning every unit of a sale is its cancellation (a reversing `return_sale`); returning some units is a partial return** at the same prices, costs and a proportional share of the discounts, linked by `source_id` (migration 4). A sale with partial returns is not cancelled at once (the rest is returned the same way), and a return is not cancelled (the sale is made again).
+- **The sales note is printed on demand** ("Nota de venta" next to the last sale, and on the sale's card), not after every sale: most counter sales need no paper. It opens for printing as soon as it is asked for.
+- **"Stock bajo" counts active products at or under their minimum, zero included**; the figure of the top bar and the chip use the same rule, so they always agree. "Sin stock" is the subset at zero or below.
+- **The top bar shows money figures as the spec asks** (sales today, this month, margin this month, stock value). Who may see costs and margins is one of the questions for the owner (spec 15.4).

@@ -432,7 +432,7 @@ function renderList(toTop) {
     if (toTop) list.scrollTop = 0;
     drawRows(true);
   }
-  $('listCount').textContent = t('list.count', { n: S.visible.length });
+  $('listCount').textContent = t('list.count_' + S.view, { n: S.visible.length });
 }
 
 function setFilter(filter) {
@@ -629,7 +629,7 @@ async function start() {
     // Searching looks through everything, as if "Todos" had been clicked:
     // an item hidden by the filter in use is still found. Clearing the
     // search brings the filter back.
-    const all = view().filters[0];
+    const all = view().searchFilter || view().filters[0];
     if (now && !was && l.filter !== all) {
       l.filterBeforeSearch = l.filter;
       l.filter = all;

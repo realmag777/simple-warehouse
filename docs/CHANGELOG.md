@@ -2,6 +2,13 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## v0.5-reports (stage 5)
+
+- "Estadísticas" in the top bar (same place as in the members program): sales and margin per month for 12 months, stock value at each month's end, best sellers by units and by margin, sales per category and per payment method, purchases per supplier, all for a chosen period; every report as CSV and PDF.
+- Caja del día: sales, returns and net per payment method, cash expected in the till, printable daily close.
+- Ajustes, Exportar: products with stock and value, suppliers, documents of a period with lines, sales per product per month, history of changes (CSV for a Spanish Excel).
+- Ajustes, Importar: a product list from CSV or Excel, previewed (new / updated / skipped with reasons) before it is applied; stock set by a count document; also `--import-products <file> [--apply]`.
+
 ## v0.4-lots-orders (stage 4)
 
 - Database version 5: lots (`stock_lots`), their movements (`lot_moves`) and what is left (`v_lots`).

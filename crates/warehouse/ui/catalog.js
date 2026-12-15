@@ -343,7 +343,7 @@ function movesPanel(view, isNew) {
       h('tbody', null, moves.map((m) => h('tr', { class: 'click', onclick: () => openDocument(m.document_id) },
         h('td', { class: 'nowrap' }, formatDate(m.date)),
         h('td', null, h('span', { class: 'kind-tag ' + m.kind }, t('kind.' + m.kind)), ' ', m.number, m.cancelled ? h('span', { class: 'muted' }, ' · ' + t('doc.cancelled')) : null),
-        h('td', null, m.party || ''),
+        h('td', null, m.kind === 'adjustment' ? t('reason.' + m.party) : (m.party || '')),
         h('td', { class: 'num ' + (m.qty < 0 ? 'neg' : 'pos') }, (m.qty > 0 ? '+' : '') + qtyText(m.qty)),
         h('td', { class: 'num' }, money(m.unit_cents)),
         h('td', { class: 'num' }, qtyText(m.after)))))));
@@ -430,6 +430,8 @@ registerPane('product', cardPane({
     let view = {};
     if (pane.id) {
       view = await api('GET', '/api/products/' + pane.id);
+      // Another screen was opened while this one loaded.
+      if (S.pane !== pane) return;
       p = view.product;
       const item = S.lists.products.items.find((x) => x.id === pane.id);
       view.level = item ? item.level : 'ok';
@@ -572,6 +574,7 @@ registerPane('supplier', cardPane({
     let view = {};
     if (pane.id) {
       view = await api('GET', '/api/suppliers/' + pane.id);
+      if (S.pane !== pane) return;
       s = view.supplier;
     } else {
       s = blankSupplier();
@@ -627,20 +630,3 @@ registerPane('supplier', cardPane({
     }
   },
 }));
-
-// Placeholder list until documents exist (stage 2).
-if (!VIEWS.documents) {
-  registerView('documents', {
-    load: async () => [],
-    searchModes: [['number', 'search.by_number']],
-    sorts: [['date', 'sort.newest']],
-    filters: ['all'],
-    match: () => true,
-    searchMatch: () => true,
-    compare: () => (a, b) => b.id - a.id,
-    row: (d) => ({ name: d.number }),
-    open: () => {},
-    create: () => {},
-    newLabel: 'list.new_documents',
-  });
-}

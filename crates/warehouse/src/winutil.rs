@@ -204,3 +204,14 @@ pub fn apply_autostart(enabled: bool, exe: &Path) {
         }
     }
 }
+
+/// Open a file (a PDF to print) with its program. Development builds and
+/// runs with `ALMACEN_NO_OPEN` set never open anything: no window may
+/// appear on the developer's screen during tests.
+pub fn open_file(path: &Path) {
+    if cfg!(debug_assertions) || std::env::var_os("ALMACEN_NO_OPEN").is_some() {
+        log::info!("not opening {} (test run)", path.display());
+        return;
+    }
+    open_browser(&path.to_string_lossy());
+}

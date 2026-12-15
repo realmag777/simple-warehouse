@@ -599,3 +599,50 @@ code { font: 12px ui-monospace, Consolas, monospace; background: var(--fill-soft
 /* Cards of this program have longer labels than the members card. */
 .card.wl .fld { grid-template-columns: 104px minmax(0, 1fr); }
 .cat-filter { max-width: 170px; }
+
+/* ---------- documents ---------- */
+.small { font-size: 11px; }
+.badge.link { text-decoration: none; cursor: pointer; }
+.badge.link:hover { filter: brightness(.95); }
+.badge:not(.ok):not(.warn):not(.blocked):not(.baja):not(.dirty):not(.gracia) { background: var(--fill); color: var(--text-2); }
+.choice-list { display: flex; flex-direction: column; gap: 6px; min-width: 380px; }
+.choice {
+  display: flex; align-items: center; gap: 12px; text-align: left; border: 0; background: var(--fill-soft); border-radius: 10px;
+  padding: 10px 12px; cursor: pointer; transition: background-color .12s ease;
+}
+.choice:hover { background: var(--accent-bg); }
+.choice .avatar { width: 34px; height: 34px; }
+.doc-lines { padding: 8px 12px 10px; }
+.scroll.doc-scroll { max-height: 520px; }
+.doc-total { display: flex; justify-content: flex-end; align-items: baseline; gap: 18px; padding: 8px 6px 0; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.doc-total b { font-size: 16px; color: var(--text); }
+.doc-notes { margin: 8px 6px 0; color: var(--text-2); white-space: pre-wrap; }
+
+/* Line editors (receipts, adjustments, returns, orders). */
+.editor-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 12px; }
+.editor-head .mini input, .editor-head .mini select { height: 28px; width: auto; }
+.editor-head .mini.grow { flex: 1 1 220px; }
+.editor-head .mini.grow input { flex: 1 1 auto; width: 100%; }
+.editor-head .sup-select { min-width: 220px; }
+.editor-lines { padding: 8px 12px 10px; }
+.picker-row-wrap { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.picker { position: relative; flex: 1 1 auto; }
+.picker input.scan { width: 100%; height: 36px; font-size: 15px; padding-left: 12px; }
+.picker-list {
+  position: absolute; left: 0; right: 0; top: 40px; z-index: 30; background: #fff; border-radius: 10px; box-shadow: var(--shadow-pop);
+  padding: 4px; max-height: 320px; overflow-y: auto;
+}
+.picker-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; border-radius: 7px; cursor: pointer; }
+.picker-row.on, .picker-row:hover { background: var(--accent-bg); }
+.picker-row.dim { color: var(--muted); }
+.scroll.editor-scroll { max-height: 410px; }
+.editor .tbl td { vertical-align: middle; }
+.editor .tbl input.qty { width: 70px; height: 28px; text-align: right; }
+.editor .tbl input.money { width: 84px; height: 28px; text-align: right; }
+.editor .tbl input.lot { width: 90px; height: 28px; }
+.editor .tbl input[type=date] { height: 28px; }
+.editor .tbl tr.just-added td { background: rgba(52, 199, 89, .08); }
+.icon-x { border: 0; background: var(--fill); color: var(--muted); width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 0 2px; }
+.icon-x:hover { background: var(--bad-bg); color: var(--bad-text); }
+textarea.small-notes { width: 100%; height: 38px; margin-top: 8px; resize: none; padding: 5px 8px; border-radius: 8px; }
+input.invalid { border-color: var(--bad) !important; background: #fff3f2 !important; }

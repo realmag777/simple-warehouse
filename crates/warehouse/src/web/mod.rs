@@ -110,6 +110,7 @@ pub fn router(state: AppState) -> Router {
         .merge(settings_api::routes())
         .merge(catalog_api::routes())
         .merge(print_api::routes())
+        .merge(docs_api::routes())
         .fallback(static_file)
         .layer(middleware::from_fn_with_state(state.clone(), local_only))
         .with_state(state)

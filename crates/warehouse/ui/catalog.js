@@ -329,7 +329,7 @@ function productForm(p, view) {
     h('textarea', { class: 'notes', id: 'f_notes', dataset: { k: 'notes' }, spellcheck: 'false' }));
 
   const form = h('form', { class: 'card wl', onsubmit: (e) => e.preventDefault() },
-    head, h('div', { class: 'cols' }, colProduct, colPrice, colStock), movesPanel(view, isNew));
+    head, h('div', { class: 'cols' }, colProduct, colPrice, colStock), window.lotsPanel ? window.lotsPanel(view.stock) : null, movesPanel(view, isNew));
   return { form, marginBox };
 }
 

@@ -54,3 +54,13 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 - **The sales note is printed on demand** ("Nota de venta" next to the last sale, and on the sale's card), not after every sale: most counter sales need no paper. It opens for printing as soon as it is asked for.
 - **"Stock bajo" counts active products at or under their minimum, zero included**; the figure of the top bar and the chip use the same rule, so they always agree. "Sin stock" is the subset at zero or below.
 - **The top bar shows money figures as the spec asks** (sales today, this month, margin this month, stock value). Who may see costs and margins is one of the questions for the owner (spec 15.4).
+
+## Lots, counts and orders (stage 4)
+
+- **A lot is made by a receipt line with a lot code or an expiry date**; lines without either are stock without a lot. The stock of a product never depends on lots: lots only say which units expire when.
+- **Units leave lots oldest expiry first** (lots without a date last) on sales, returns to the supplier, adjustments out and counts with fewer units; an adjustment "caducado" names its lot (the lot column appears only for that reason). Partial returns go back to the lots the sale took from, cancellations reverse every lot movement, a cancelled receipt empties its lots. What is left of a lot is computed (`v_lots`), so it cannot drift.
+- **"Caducan pronto" = units in lots expiring within the days of Ajustes, Stock** (30 by default), as the chip and the product card show.
+- **The stock count types the units found; the differences are computed by the program when the count is confirmed**, against the stock of that moment, so a sale made while counting is not lost. Products left empty are not touched. One count document (I…) holds every difference, at the average cost.
+- **The count sheet does not print the program's stock** (a blind count): it lists code, product, location and barcode with an empty "Contado" column. The screen shows program stock and difference while typing.
+- **Counting scope: everything, one location or one category**, matching the spec's "per location or category" sheet. The typed counts are kept in the browser until confirmed.
+- **"Pedir" proposes, per default supplier, every active product at or under its minimum, up to its "pedir hasta" (minimum × 2 when empty)**; products already in an open order are left out. Each supplier's proposal becomes an order (P…) with one button; products without a supplier need one chosen first. An order moves no stock; "Recibir" on an open order opens a receipt with its lines, and saving it marks the order received.

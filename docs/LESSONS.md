@@ -42,3 +42,4 @@ What went wrong or almost did, and the rule that came out of it. The first part 
 - **`h()` treats 0 as a value**: `disabled: list.length && ...` gave `disabled="0"` and greyed out "Cobrar". Pass booleans to boolean attributes.
 - **Money text from `Intl.NumberFormat` uses a no-break space before "€"**: compare with it (or normalise it) in screen checks.
 - **Close the headless browser through the protocol and wait for it to exit** before removing its profile; killing it left locked files once.
+- **Class names already used by the members program's CSS**: `.count` is the muted counter under the list; a pane called `count` turned grey. New screens get names of their own (`count-pane`).

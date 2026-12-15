@@ -679,3 +679,19 @@ input.invalid { border-color: var(--bad) !important; background: #fff3f2 !import
 .pay-btn.on { background: var(--accent); color: #fff; }
 .btn.primary.charge { height: 48px; font-size: 18px; border-radius: 12px; }
 .short-warn { color: var(--warn-text); background: var(--warn-bg); border-radius: 8px; padding: 6px 10px; font-size: 12px; }
+
+/* ---------- lots, counts, orders ---------- */
+.lots-panel { padding: 8px 12px; }
+.lots-panel h2 { margin-bottom: 6px; }
+.lot-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.lot-chip { font-size: 12px; padding: 3px 10px; border-radius: 10px; background: var(--fill); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.lot-chip.soon { background: var(--warn-bg); color: var(--warn-text); }
+.lot-chip.expired { background: var(--bad-bg); color: var(--bad-text); }
+.lot-select { height: 28px; max-width: 260px; }
+.count-pane .tbl input.qty { width: 80px; height: 28px; text-align: right; }
+.scroll.count-scroll { max-height: 510px; }
+.num.okc { color: var(--ok-text); font-weight: 600; }
+.proposal-group { padding: 8px 12px 10px; }
+.proposal-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.proposal-head h2 { margin: 0; }
+.proposal-group .tbl input.qty { width: 70px; height: 28px; text-align: right; }

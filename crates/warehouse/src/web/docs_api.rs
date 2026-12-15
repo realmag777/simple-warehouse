@@ -27,6 +27,10 @@ pub fn routes() -> Router<AppState> {
         .route("/api/documents/{id}/print", post(print_post))
         .route("/api/print/stock.pdf", get(stock_pdf))
         .route("/api/overview", get(overview))
+        .route("/api/orders/proposal", get(proposal_get))
+        .route("/api/counts", post(count_post))
+        .route("/api/products/{id}/lots", get(lots_get))
+        .route("/api/print/count.pdf", post(count_sheet))
         .route("/api/sales/{id}/returnable", get(returnable_get))
         .route("/api/sales/{id}/return", post(return_post))
 }
@@ -110,6 +114,95 @@ async fn overview(State(state): State<AppState>) -> ApiResult<Json<Value>> {
 
 async fn returnable_get(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
     blocking(move || Ok(Json(json!({ "lines": docs::returnable(&state.db.lock(), id)? })))).await
+}
+
+async fn proposal_get(State(state): State<AppState>) -> ApiResult<Json<Value>> {
+    blocking(move || Ok(Json(json!({ "groups": crate::stock::order_proposal(&state.db.lock())? })))).await
+}
+
+async fn lots_get(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    blocking(move || Ok(Json(json!({ "lots": crate::lots::of_product(&state.db.lock(), id)? })))).await
+}
+
+#[derive(Deserialize)]
+struct CountBody {
+    scope: String,
+    items: Vec<CountItem>,
+}
+
+#[derive(Deserialize)]
+struct CountItem {
+    product_id: i64,
+    counted: i64,
+}
+
+/// Confirm a stock count: the differences with the stock of this moment.
+async fn count_post(State(state): State<AppState>, Json(body): Json<CountBody>) -> ApiResult<Json<Value>> {
+    blocking(move || {
+        let mut conn = state.db.lock();
+        let tx = conn.transaction()?;
+        let items: Vec<(i64, i64)> = body.items.iter().map(|i| (i.product_id, i.counted)).collect();
+        let saved = docs::count(&tx, &body.scope, &items, today(), &now_string())?;
+        tx.commit()?;
+        match saved {
+            Some(saved) => {
+                log::info!("stock count {}: {} products counted", saved.number, items.len());
+                Ok(Json(json!({ "saved": saved })))
+            }
+            None => Ok(Json(json!({ "saved": null }))),
+        }
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct SheetBody {
+    title: String,
+    ids: Vec<i64>,
+}
+
+/// The count sheet: the products to count with an empty column to write
+/// the units found. The stock of the program is not printed (a blind count).
+async fn count_sheet(State(state): State<AppState>, Json(body): Json<SheetBody>) -> ApiResult<Response> {
+    blocking(move || {
+        let conn = state.db.lock();
+        let dict = &state.dict;
+        let all: HashMap<i64, crate::db::catalog::Product> =
+            crate::db::catalog::products(&conn)?.into_iter().map(|p| (p.id, p)).collect();
+        drop(conn);
+        let rows: Vec<Vec<String>> = body
+            .ids
+            .iter()
+            .filter_map(|id| all.get(id))
+            .map(|p| {
+                let d = &p.data;
+                vec![
+                    d.sku.clone(),
+                    if d.variant.is_empty() { d.name.clone() } else { format!("{} · {}", d.name, d.variant) },
+                    d.location.clone(),
+                    d.ean.clone(),
+                    "______".to_string(),
+                ]
+            })
+            .collect();
+        let column = |key: &str, width: f32, right: bool| Column { title: dict.t(key), width, right };
+        let settings = state.settings();
+        let table = crate::pdf::Table {
+            title: format!("{} · {} · {}", settings.club_name, dict.t("pdf.title_count_sheet"), body.title.trim()),
+            subtitle: dict.tf("pdf.count_subtitle", &[("date", &fmt::date(&today().to_string())), ("n", &rows.len().to_string())]),
+            columns: vec![
+                column("pdf.col_sku", 55.0, false),
+                column("pdf.col_product", 215.0, false),
+                column("pdf.col_location", 75.0, false),
+                column("pdf.col_ean", 85.0, false),
+                column("pdf.col_counted", 85.0, true),
+            ],
+            rows,
+            page_text: dict.t("pdf.page"),
+        };
+        Ok(pdf_response(crate::pdf::render(&table), "recuento.pdf"))
+    })
+    .await
 }
 
 #[derive(Deserialize)]

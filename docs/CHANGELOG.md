@@ -2,6 +2,14 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## v0.4-lots-orders (stage 4)
+
+- Database version 5: lots (`stock_lots`), their movements (`lot_moves`) and what is left (`v_lots`).
+- Receipts take a lot code and an expiry date per line; sales and other outs take the oldest expiry first; an adjustment "caducado" picks its lot; returns and cancellations give units back to their lots.
+- Chip "Caducan pronto" (units expiring within the days of Ajustes, Stock) and a lots panel on the product card (expiring soon in orange, expired in red).
+- Stock count ("Recuento"): everything, one location or one category; type the units found, see the differences, confirm to make one count document with the differences against the stock of that moment; a blind count sheet as PDF.
+- Orders: "Pedir" in the top bar proposes, per supplier, what is at or under its minimum up to its target; one button makes the order (PDF "Pedido" to send); "Recibir" turns an open order into a pre-filled receipt and closes it; empty orders from "Nuevo documento".
+
 ## v0.3-sales (stage 3)
 
 - The counter ("Vender", F2): a large scan field with the focus, lines with − / + quantity, price (PVP prefilled, a change is highlighted and logged), line discount and amount; discount on the total; customer; payment buttons (efectivo, tarjeta, Bizum, otro as enabled in Ajustes); change for cash; "Cobrar" by click or F9 only; the last sale stays on screen with "Nota de venta" and "Ver".

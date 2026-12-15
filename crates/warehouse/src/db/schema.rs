@@ -12,7 +12,42 @@ type Migration = fn(&Transaction) -> rusqlite::Result<()>;
 const BASELINE_VERSION: i64 = 1;
 
 /// Changes made after the baseline; the first one brings version 2.
-const MIGRATIONS: &[Migration] = &[catalog, ledger, partial_returns];
+const MIGRATIONS: &[Migration] = &[catalog, ledger, partial_returns, lots];
+
+/// Version 5: lots and expiry dates. A receipt line with a lot or an expiry
+/// date creates a lot; units leave lots through `lot_moves` (sales oldest
+/// expiry first, an adjustment "caducado" from the lot it names). What is
+/// left of a lot is computed (`v_lots`), never typed.
+fn lots(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        r#"
+        CREATE TABLE stock_lots (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id      INTEGER NOT NULL REFERENCES products(id),
+            lot             TEXT NOT NULL DEFAULT '',
+            expiry          TEXT,
+            qty_in          INTEGER NOT NULL,
+            receipt_line_id INTEGER REFERENCES document_lines(id) ON DELETE CASCADE
+        );
+        CREATE INDEX lots_product ON stock_lots(product_id);
+
+        CREATE TABLE lot_moves (
+            id      INTEGER PRIMARY KEY AUTOINCREMENT,
+            lot_id  INTEGER NOT NULL REFERENCES stock_lots(id) ON DELETE CASCADE,
+            line_id INTEGER NOT NULL REFERENCES document_lines(id) ON DELETE CASCADE,
+            qty     INTEGER NOT NULL
+        );
+        CREATE INDEX lot_moves_lot ON lot_moves(lot_id);
+        CREATE INDEX lot_moves_line ON lot_moves(line_id);
+
+        CREATE VIEW v_lots AS
+        SELECT l.id, l.product_id, l.lot, l.expiry, l.qty_in,
+               l.qty_in + coalesce((SELECT sum(m.qty) FROM lot_moves m WHERE m.lot_id = l.id), 0) AS qty_left,
+               l.receipt_line_id
+        FROM stock_lots l;
+        "#,
+    )
+}
 
 /// Version 4: a partial return of a sale (some of its units) points to the
 /// sale it comes from (`source_id`); a whole return is a cancellation

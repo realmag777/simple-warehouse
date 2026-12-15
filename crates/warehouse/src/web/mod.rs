@@ -82,6 +82,7 @@ pub async fn blocking<T: Send + 'static>(work: impl FnOnce() -> ApiResult<T> + S
     tokio::task::spawn_blocking(work).await.map_err(|e| ApiError::internal(e.to_string()))?
 }
 
+mod backup_api;
 mod catalog_api;
 pub mod docs_api;
 mod print_api;
@@ -113,6 +114,7 @@ pub fn router(state: AppState) -> Router {
         .merge(print_api::routes())
         .merge(docs_api::routes())
         .merge(reports_api::routes())
+        .merge(backup_api::routes())
         .fallback(static_file)
         .layer(middleware::from_fn_with_state(state.clone(), local_only))
         .with_state(state)
@@ -232,8 +234,10 @@ async fn logo(State(state): State<AppState>) -> Response {
     response
 }
 
-/// Live indicators of the top bar: an update waiting.
+/// Live indicators of the top bar: the last backup, an update waiting.
 async fn status(State(state): State<AppState>) -> ApiResult<Json<Value>> {
     let update = state.update_waiting.lock().map(|u| u.clone()).unwrap_or(None);
-    Ok(Json(json!({ "update": update })))
+    let task_state = state.clone();
+    let backup = blocking(move || Ok(crate::backup::indicator(&task_state))).await?;
+    Ok(Json(json!({ "update": update, "backup": backup })))
 }

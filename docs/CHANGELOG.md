@@ -2,6 +2,15 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## v0.6-install (stage 6)
+
+- Backups: zip with the database, `almacen.json` (every table), photos and PDFs; daily at the hour of Ajustes or as soon after it as the computer is on, into `copias\` and up to five extra folders; 30 daily and 12 monthly kept; optional AES password; "Hacer copia ahora"; restore from the list of copies or another zip, with a safety copy of the current database first; the indicator in the top bar.
+- Self-update: a new `almacen.exe` dropped into `actualizar\` or the shared folder of Ajustes, Actualizaciones replaces the running program within a minute, keeping the old exe and the database in `antes-de-actualizar\<date>`; checked end to end with a release build (`tools\e2e\update-test.ps1`).
+- Install kit for the club computer (`tools\gym`): `INSTALAR.cmd` (desktop shortcut with the icon, start with Windows, browser check), `ACTUALIZAR.cmd`, `build-update.ps1` (release into the shared folder and a USB stick), `red\CONFIGURAR.cmd` and `conectar-red.ps1` for the shared folder; `tools\make-out.ps1` makes `out\Almacen\` and the zip.
+- `--seed-demo N`: a deterministic year of fictional history (suppliers, 120 products, weekly sales rhythm, quieter August, restocking with lots, returns, breakages, a count, open orders, zeros, lows, lots expiring soon), all through the document functions so everything adds up.
+- `--check-db`: integrity, products and documents, stock and value, products below zero, average costs against a replay, lots against stock.
+- Docs: `HANDOFF.md`, `OPERATIONS.md`, `BUILD.md` (release, delivery, command line), `LESSONS.md`.
+
 ## v0.5-reports (stage 5)
 
 - "Estadísticas" in the top bar (same place as in the members program): sales and margin per month for 12 months, stock value at each month's end, best sellers by units and by margin, sales per category and per payment method, purchases per supplier, all for a chosen period; every report as CSV and PDF.

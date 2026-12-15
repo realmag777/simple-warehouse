@@ -15,6 +15,8 @@ pub struct App {
     pub dict: Dict,
     /// Running on the demo database (`--demo`).
     pub demo: bool,
+    /// Backup run state and folder checks.
+    pub backup: crate::backup::BackupState,
     /// A new exe waiting in an update folder (shown in the top bar).
     pub update_waiting: std::sync::Mutex<Option<String>>,
 }

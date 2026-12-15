@@ -1,0 +1,16 @@
+﻿Almacén - instalación
+=====================
+
+1. Descomprima Almacen.zip en C:\  (queda C:\Almacen).
+2. Doble clic en C:\Almacen\INSTALAR.cmd.
+
+Almacén se abre solo cada vez que se enciende Windows, y con el acceso
+directo "Almacén" del Escritorio.
+
+Los datos están en C:\Almacen\data\almacen.db (SQLite normal, sin contraseña).
+Las copias de seguridad se hacen solas cada día en C:\Almacen\copias
+(y en las carpetas que se añadan en Ajustes, Copias de seguridad).
+No borre ni mueva la carpeta C:\Almacen.
+
+Para actualizar: copie el nuevo almacen.exe en C:\Almacen\actualizar.
+En un minuto el programa guarda la versión anterior y se reinicia solo.

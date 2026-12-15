@@ -485,11 +485,16 @@ async function printList() {
       body: h('p', null, t('print.choose')),
       buttons: [
         { label: t('print.stock_valued'), value: 'stock' },
+        { label: t('print.labels'), value: 'labels' },
         { label: t('print.this_list'), value: 'list', primary: true },
       ],
       onClose: resolve,
     }));
     if (!choice) return;
+    if (choice === 'labels') {
+      if (window.printLabels) window.printLabels(S.visible.map((x) => x.id));
+      return;
+    }
     if (choice === 'stock') {
       try { await download('/api/print/stock.pdf', 'inventario-' + S.boot.today + '.pdf'); } catch (err) { showError(err); }
       return;

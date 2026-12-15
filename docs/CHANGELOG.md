@@ -2,6 +2,12 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## v0.7-extras (stage 7)
+
+- Price labels: A4 sheets of 3 × 8 (70 × 37 mm) with name, flavour/size, PVP and an EAN-13 / EAN-8 / Code 128 barcode drawn in the PDF (decoded back with a barcode reader in the check); from the product card, the product list and a receipt; start position on a used sheet.
+- Member lookup on a sale: "Socio…" searches the members program on this computer by number or name (read-only, number and name only) and fills the customer; the sale keeps the member number.
+- MCP: `almacen.exe --mcp` for Claude Desktop with read tools (products, low stock, expiring lots, sales, best sellers, suppliers) and draft orders that the owner confirms on screen; every other write from MCP is refused.
+
 ## v0.6-install (stage 6)
 
 - Backups: zip with the database, `almacen.json` (every table), photos and PDFs; daily at the hour of Ajustes or as soon after it as the computer is on, into `copias\` and up to five extra folders; 30 daily and 12 monthly kept; optional AES password; "Hacer copia ahora"; restore from the list of copies or another zip, with a safety copy of the current database first; the indicator in the top bar.

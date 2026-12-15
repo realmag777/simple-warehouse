@@ -15,9 +15,11 @@ mod fmt;
 mod fsbrowse;
 mod i18n;
 mod import;
+mod labels;
 mod logger;
 mod lots;
 mod logo;
+mod mcp;
 mod media;
 mod paths;
 mod pdf;
@@ -55,6 +57,8 @@ struct Args {
     seed_demo: Option<usize>,
     /// Integrity check and stock recount report, then exit.
     check_db: bool,
+    /// Serve the Model Context Protocol on stdin/stdout (Claude Desktop).
+    mcp: bool,
     /// Import a product list (CSV or Excel): plan only, or write with `apply`.
     import_products: Option<String>,
     apply: bool,
@@ -82,6 +86,7 @@ fn parse_args() -> Args {
                 args.no_browser = true;
             }
             "--check-db" => args.check_db = true,
+            "--mcp" => args.mcp = true,
             "--import-products" => args.import_products = raw.next(),
             "--apply" => args.apply = true,
             _ => args.unknown.push(arg),
@@ -102,7 +107,7 @@ fn main() {
         winutil::error_box(&format!("{text}\n{err}"));
         std::process::exit(1);
     }
-    logger::init(&paths.logs, "almacen");
+    logger::init(&paths.logs, if args.mcp { "mcp" } else { "almacen" });
     // The first line of every start names the version.
     log::info!(
         "Almacen (Simple Warehouse) {} starting in {}{}",
@@ -119,6 +124,13 @@ fn main() {
         Ok(settings) => settings,
         Err(err) => fail("startup.error_settings", &err.to_string(), Some(&dict)),
     };
+
+    if args.mcp {
+        // A thin bridge to the running program: no database of its own.
+        log::info!("MCP server started for port {}", settings.port);
+        mcp::run(settings.port);
+        return;
+    }
 
     if args.check_db {
         let text = match check_db(&paths) {

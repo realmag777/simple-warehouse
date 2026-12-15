@@ -24,14 +24,16 @@ Almacén (Simple Warehouse) is the stock program of a gym counter: products and 
 | `src/pdf.rs`, `src/docpdf.rs` | the PDF writer and the printed documents |
 | `src/export.rs`, `src/import.rs` | CSV exports, product import |
 | `src/backup/`, `src/selfupdate.rs` | backups and restore, self-update |
+| `src/labels.rs`, `src/mcp.rs`, `src/web/extras_api.rs` | price labels, the MCP bridge, the member lookup |
+| `src/seed.rs` | the demo (`--seed-demo`) |
 | `src/web/` | the HTTP API, one file per area |
-| `crates/warehouse/ui/` | `app.js` (shell, list), `catalog.js`, `docs.js`, `sale.js`, `count.js`, `stats.js`, `settings.js`, `app.css` (the members program's design system plus additions at the end) |
+| `crates/warehouse/ui/` | `app.js` (shell, list), `catalog.js`, `docs.js`, `sale.js`, `count.js`, `stats.js`, `extras.js`, `settings.js`, `app.css` (the members program's design system plus additions at the end) |
 | `tools/e2e/` | headless screen checks per stage, the stand, the update test |
 | `tools/gym/` | install, update and network kit for the club computer |
 
 ## State
 
-- Stages 0 to 6 of the spec are done; stage 7 (price labels, member lookup, MCP) follows. Version 0.x until the owner has tried it at the club (stage "1.0").
+- Stages 0 to 7 of the spec are done. Version 0.x until the owner has tried it at the club; stage "1.0" removes what he does not use and starts the 1.0.x numbering.
 - Every stage has a headless screen check (`tools/e2e/stageN.mjs`) and unit tests (`cargo test`).
 - Not yet verified on the club computer itself (Windows 10 1803): the build targets it the same way as the members program (static C runtime, Chrome/new Edge as app window), but the install kit has only been checked for syntax and on the development machine.
 

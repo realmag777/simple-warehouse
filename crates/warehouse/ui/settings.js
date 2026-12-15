@@ -312,3 +312,204 @@ registerSettings('import', 'set.import', async (box) => {
       h('button', { class: 'btn', type: 'button', onclick: template }, t('import.template')), picker),
     result);
 });
+
+// Folder chooser. A web page cannot learn a real path from the browser's
+// own file dialog, so the program lists the folders and the operator picks.
+// Resolves with the chosen path, or null.
+function chooseFolder() {
+  return new Promise((resolve) => {
+    let current = '';
+    let chosen = null;
+    let close = null;
+    const pathLine = h('div', { class: 'fs-path' });
+    const list = h('div', { class: 'fs-list' });
+    const pick = h('button', { class: 'btn primary', type: 'button', disabled: true }, t('fs.choose'));
+    const newBtn = h('button', { class: 'btn', type: 'button', disabled: true }, t('fs.new_folder'));
+    const nameInput = h('input', { type: 'text', class: 'grow', placeholder: t('fs.new_folder_name'), maxlength: '100' });
+    const createBtn = h('button', { class: 'btn', type: 'button' }, t('fs.create'));
+    const newLine = h('div', { class: 'set-line', hidden: true }, nameInput, createBtn);
+    const entry = (label, target, up) =>
+      h('button', { class: 'fs-row' + (up ? ' up' : ''), type: 'button', onclick: () => load(target) },
+        h('span', { class: 'fs-icon' }), h('span', { class: 'fs-name' }, label));
+    const load = async (target) => {
+      try {
+        const data = await api('GET', '/api/fs/dirs?path=' + encodeURIComponent(target));
+        current = data.path;
+        pathLine.textContent = current || t('fs.roots');
+        pick.disabled = !current;
+        newBtn.disabled = !current;
+        newLine.hidden = true;
+        const rows = [];
+        if (data.parent !== null && data.parent !== undefined) rows.push(entry(t('fs.up'), data.parent, true));
+        for (const dir of data.dirs) rows.push(entry(dir.name, dir.path, false));
+        if (!data.dirs.length) rows.push(h('div', { class: 'list-empty' }, t('fs.empty')));
+        setChildren(list, ...rows);
+        list.scrollTop = 0;
+      } catch (err) {
+        showError(err);
+      }
+    };
+    const create = async () => {
+      try {
+        const made = await api('POST', '/api/fs/mkdir', { path: current, name: nameInput.value });
+        nameInput.value = '';
+        load(made.path);
+      } catch (err) {
+        showError(err);
+      }
+    };
+    newBtn.addEventListener('click', () => { newLine.hidden = !newLine.hidden; if (!newLine.hidden) nameInput.focus(); });
+    createBtn.addEventListener('click', create);
+    nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); create(); } });
+    pick.addEventListener('click', () => { chosen = current; close(null); });
+    close = openModal({
+      title: t('fs.title'),
+      body: h('div', { class: 'fs' },
+        pathLine, list, newLine,
+        h('div', { class: 'set-line fs-foot' }, newBtn, h('span', { class: 'grow' }),
+          h('button', { class: 'btn', type: 'button', onclick: () => close(null) }, t('app.cancel')), pick)),
+      onClose: () => resolve(chosen),
+    });
+    load('');
+  });
+}
+
+// ---------------------------------------------------- Copias de seguridad
+
+registerSettings('backup', 'set.backup', async (box, reload) => {
+  const status = await api('GET', '/api/backup/status');
+  const folders = status.dirs.map((d) => d.dir);
+  // Every change is written to settings.json and applies at once.
+  const save = async (changes) => {
+    const body = Object.assign({ dirs: folders, hour: status.hour, keep_daily: status.keep_daily, keep_monthly: status.keep_monthly }, changes);
+    try {
+      await api('PUT', '/api/backup/settings', body);
+      toastOk(t('app.saved'));
+    } catch (err) { showError(err); }
+    refreshStatus();
+    reload();
+  };
+  const runNow = h('button', { class: 'btn primary', type: 'button' }, t('set.backup_now'));
+  runNow.addEventListener('click', async () => {
+    runNow.disabled = true;
+    runNow.textContent = t('set.backup_running');
+    try {
+      const outcome = await api('POST', '/api/backup/run');
+      if (outcome.ok) toastOk(t('set.backup_done')); else toast(t('error.backup_failed'), true);
+    } catch (err) { showError(err); }
+    refreshStatus();
+    reload();
+  });
+  const restored = (summary) => openModal({
+    title: t('set.restore_title'),
+    body: h('p', null, t('set.restore_done', { products: summary.products, documents: summary.documents, files: summary.files, safety: summary.safety_copy })),
+    buttons: [{ label: t('app.ok'), primary: true }],
+    // Everything on screen is stale after a restore.
+    onClose: () => location.reload(),
+  });
+  const askPassword = async () => (status.has_password ? '' : '');
+  const restoreCopy = async (copy) => {
+    const yes = await confirmModal(t('set.restore_title'), t('set.restore_confirm', { file: copy.name }), t('set.restore'));
+    if (!yes) return;
+    try {
+      restored(await api('POST', '/api/backup/restore-file', { path: copy.path, password: await askPassword() }));
+    } catch (err) {
+      if (err.message === t('error.restore_password')) {
+        const password = await promptModal(t('set.restore_title'), t('set.backup_password'), '', true);
+        if (password === null) return;
+        try { restored(await api('POST', '/api/backup/restore-file', { path: copy.path, password })); } catch (e) { showError(e); }
+      } else showError(err);
+    }
+  };
+  const fileInput = h('input', { type: 'file', accept: '.zip', hidden: true });
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files[0];
+    fileInput.value = '';
+    if (!file) return;
+    const yes = await confirmModal(t('set.restore_title'), t('set.restore_confirm', { file: file.name }), t('set.restore'));
+    if (!yes) return;
+    try {
+      restored(await api('POST', '/api/backup/restore', undefined, file));
+    } catch (err) {
+      if (err.message === t('error.restore_password')) {
+        const password = await promptModal(t('set.restore_title'), t('set.backup_password'), '', true);
+        if (password === null) return;
+        try { restored(await api('POST', '/api/backup/restore?password=' + encodeURIComponent(password), undefined, file)); } catch (e) { showError(e); }
+      } else showError(err);
+    }
+  });
+  const showList = async () => {
+    const res = await api('GET', '/api/backup/list');
+    openModal({
+      title: t('set.restore_title'),
+      wide: true,
+      body: res.copies.length
+        ? h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('tbody', null, res.copies.map((c) => h('tr', null,
+          h('td', null, formatDate(c.date)), h('td', null, h('code', null, c.name)), h('td', { class: 'muted small' }, c.dir),
+          h('td', { class: 'num' }, Math.max(1, Math.round(c.size / 1024)) + ' KB'),
+          h('td', null, h('button', { class: 'btn small', type: 'button', onclick: () => restoreCopy(c) }, t('set.restore'))))))))
+        : h('p', null, t('set.restore_none')),
+      buttons: [
+        { label: t('set.restore_other'), onclick: () => fileInput.click() },
+        { label: t('app.close'), value: null },
+      ],
+    });
+  };
+  const dirLines = [h('div', { class: 'set-line' },
+    h('span', { class: 'badge ok' }, t('set.backup_dir_local')), h('code', { class: 'grow' }, status.local))]
+    .concat(status.dirs.map((d) => h('div', { class: 'set-line' },
+      h('span', { class: 'badge ' + (d.ok ? 'ok' : 'blocked') }, t(d.ok ? 'set.backup_dir_ok' : 'set.backup_dir_bad')),
+      h('code', { class: 'grow', title: d.error || '' }, d.dir),
+      h('button', { class: 'btn small danger', type: 'button', onclick: () => save({ dirs: folders.filter((x) => x !== d.dir) }) }, t('set.backup_remove')))));
+  const addDir = h('button', { class: 'btn', type: 'button' }, t('set.backup_add_dir'));
+  addDir.addEventListener('click', async () => {
+    const dir = await chooseFolder();
+    if (dir && !folders.includes(dir)) save({ dirs: folders.concat([dir]) });
+  });
+  const hour = h('select', null, Array.from({ length: 24 }, (_, i) => h('option', { value: String(i) }, String(i).padStart(2, '0') + ':00')));
+  hour.value = String(status.hour);
+  const keepDaily = h('input', { type: 'number', class: 'narrow-num', min: '1', max: '365', value: String(status.keep_daily) });
+  const keepMonthly = h('input', { type: 'number', class: 'narrow-num', min: '0', max: '120', value: String(status.keep_monthly) });
+  const password = h('input', { type: 'password', class: 'grow', autocomplete: 'new-password', placeholder: status.has_password ? t('set.backup_password_set') : t('set.backup_password_none') });
+  const savePassword = async () => {
+    if (password.value && !(await confirmModal(t('set.backup_password'), t('set.backup_password_warn'), t('app.save')))) return;
+    save({ password: password.value });
+  };
+  setChildren(box,
+    h('p', { class: 'set-help' }, status.last_ok ? t('set.backup_last', { date: formatDate(status.last_ok) }) : t('backup.never'),
+      status.last_error ? h('span', { class: 'short-stock' }, ' · ' + status.last_error) : null,
+      status.demo ? h('span', null, ' · ' + t('set.backup_demo')) : null),
+    h('div', { class: 'set-actions', style: 'margin:0 0 12px' }, runNow,
+      h('button', { class: 'btn', type: 'button', onclick: showList }, t('set.restore') + '…'), fileInput),
+    h('h3', null, t('set.backup_dirs')),
+    dirLines,
+    h('div', { class: 'set-line' }, addDir, h('span', { class: 'set-help', style: 'margin:0' }, t('set.backup_dirs_help'))),
+    h('hr'),
+    h('div', { class: 'kv' },
+      kvRow('set.backup_hour', hour, 'set.backup_hour_help'),
+      kvRow('set.backup_keep_daily', keepDaily),
+      kvRow('set.backup_keep_monthly', keepMonthly),
+      kvRow('set.backup_password', h('span', { class: 'logo-line' }, password,
+        h('button', { class: 'btn small', type: 'button', onclick: savePassword }, t('app.save')),
+        status.has_password ? h('button', { class: 'btn small danger', type: 'button', onclick: () => save({ password: '' }) }, t('set.backup_password_remove')) : null), 'set.backup_password_help')),
+    h('div', { class: 'set-actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => save({ hour: Number(hour.value), keep_daily: Number(keepDaily.value) || 30, keep_monthly: Number(keepMonthly.value) || 0 }) }, t('app.save'))));
+});
+
+// --------------------------------------------------------- Actualizaciones
+
+registerSettings('update', 'set.update', async (box, reload) => {
+  const data = await api('GET', '/api/settings/update');
+  const save = async (dir) => {
+    try { await api('PUT', '/api/settings/update', { update_dir: dir }); toastOk(t('app.saved')); } catch (err) { showError(err); }
+    reload();
+  };
+  setChildren(box,
+    h('p', { class: 'set-help' }, t('set.update_help', { v: data.version })),
+    h('div', { class: 'kv' },
+      kvRow('set.update_drop', h('code', null, data.drop_dir)),
+      kvRow('set.update_shared', h('span', { class: 'logo-line' },
+        h('code', null, data.update_dir || t('set.update_none')),
+        h('button', { class: 'btn small', type: 'button', onclick: async () => { const dir = await chooseFolder(); if (dir) save(dir); } }, t('set.update_choose')),
+        data.update_dir ? h('button', { class: 'btn small danger', type: 'button', onclick: () => save('') }, t('set.backup_remove')) : null), 'set.update_shared_help'),
+      data.waiting ? kvRow('set.update_waiting', h('code', null, data.waiting)) : null));
+});

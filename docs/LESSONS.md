@@ -43,3 +43,5 @@ What went wrong or almost did, and the rule that came out of it. The first part 
 - **Money text from `Intl.NumberFormat` uses a no-break space before "€"**: compare with it (or normalise it) in screen checks.
 - **Close the headless browser through the protocol and wait for it to exit** before removing its profile; killing it left locked files once.
 - **Class names already used by the members program's CSS**: `.count` is the muted counter under the list; a pane called `count` turned grey. New screens get names of their own (`count-pane`).
+- **A copy of the members program cannot be run on the development machine without touching its registry**: its start writes or removes its own autostart entry, and an old entry of an earlier session was there. The look was compared by serving its interface files (read-only) with a stand-in API instead.
+- **Install scripts with Spanish text need a UTF-8 BOM** (PowerShell 5.1 reads a .ps1 without BOM as ANSI) and CRLF line ends; every .ps1 is parsed with the PowerShell parser before a commit.

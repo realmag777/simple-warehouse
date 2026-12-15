@@ -6,11 +6,13 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod app;
+mod backup;
 mod config;
 mod db;
 mod docpdf;
 mod export;
 mod fmt;
+mod fsbrowse;
 mod i18n;
 mod import;
 mod logger;
@@ -20,6 +22,8 @@ mod media;
 mod paths;
 mod pdf;
 mod reports;
+mod seed;
+mod selfupdate;
 mod settings;
 mod stats;
 mod stock;
@@ -47,6 +51,8 @@ struct Args {
     /// Started by the previous version after an update: wait for it to
     /// leave, and do not open another browser window.
     after_update: bool,
+    /// Make the demo database with this many products and a year of history.
+    seed_demo: Option<usize>,
     /// Integrity check and stock recount report, then exit.
     check_db: bool,
     /// Import a product list (CSV or Excel): plan only, or write with `apply`.
@@ -61,6 +67,15 @@ fn parse_args() -> Args {
     while let Some(arg) = raw.next() {
         match arg.as_str() {
             "--demo" => args.demo = true,
+            "--seed-demo" => {
+                // An optional number of products follows: --seed-demo 120
+                let count = raw.peek().and_then(|next| next.parse::<usize>().ok());
+                if count.is_some() {
+                    raw.next();
+                }
+                args.seed_demo = Some(count.unwrap_or(seed::DEFAULT_PRODUCTS));
+                args.demo = true;
+            }
             "--no-browser" => args.no_browser = true,
             "--after-update" => {
                 args.after_update = true;
@@ -112,6 +127,14 @@ fn main() {
         };
         let _ = std::fs::write(paths.logs.join("check-db.txt"), text.replace('\n', "\r\n"));
         log::info!("database check written to logs\\check-db.txt");
+        return;
+    }
+
+    if let Some(count) = args.seed_demo {
+        match seed_demo(&paths, count) {
+            Ok(n) => log::info!("demo database made with {n} products: {}", paths.db.display()),
+            Err(err) => fail("startup.error_database", &format!("seeding failed: {err:#}"), Some(&dict)),
+        }
         return;
     }
 
@@ -179,6 +202,7 @@ fn main() {
         db,
         dict,
         demo: args.demo,
+        backup: backup::BackupState::default(),
         update_waiting: std::sync::Mutex::new(None),
     });
 
@@ -201,6 +225,12 @@ fn main() {
         };
         log::info!("listening on http://{address}");
 
+        tokio::spawn(backup::scheduler(state.clone()));
+        if !state.demo {
+            selfupdate::ensure_drop_dir(&state.paths.base);
+            tokio::spawn(selfupdate::watcher(state.clone()));
+        }
+
         if state.settings().open_browser_on_start && !args.no_browser {
             winutil::open_app(&url);
         }
@@ -222,7 +252,31 @@ fn check_db(paths: &Paths) -> anyhow::Result<String> {
     let conn = db.lock();
     let integrity: String = conn.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    Ok(format!("Almacén {}\nintegrity: {integrity}\nschema version: {version}\n", env!("CARGO_PKG_VERSION")))
+    let mut out = format!("Almacen {}\nintegrity: {integrity}\nschema version: {version}\n", env!("CARGO_PKG_VERSION"));
+    out.push_str(&stock::recount_report(&conn, app::today())?);
+    Ok(out)
+}
+
+/// `--seed-demo N`: a fresh demo database (only the demo folder is touched).
+fn seed_demo(paths: &Paths, count: usize) -> anyhow::Result<usize> {
+    let _instance = match winutil::claim_single_instance(&instance_name(paths)) {
+        Instance::First(guard) => guard,
+        Instance::AlreadyRunning => anyhow::bail!("Almacén is running: close it first"),
+    };
+    // Paths of the demo always end in data-demo; refuse anything else.
+    if !paths.data.ends_with("data-demo") {
+        anyhow::bail!("not the demo folder: {}", paths.data.display());
+    }
+    for name in ["almacen.db", "almacen.db-wal", "almacen.db-shm", "almacen.db-journal"] {
+        let _ = std::fs::remove_file(paths.data.join(name));
+    }
+    for dir in [&paths.photos, &paths.docs] {
+        let _ = std::fs::remove_dir_all(dir);
+        std::fs::create_dir_all(dir)?;
+    }
+    let db = Db::open(&paths.db)?;
+    let mut conn = db.lock();
+    seed::seed(&mut conn, count.clamp(10, 2000), app::today()).map_err(|e| anyhow::anyhow!("{}", e.message))
 }
 
 /// `--import-products <file> [--apply]`: the plan of a product import, or

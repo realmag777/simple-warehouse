@@ -339,3 +339,60 @@ pub fn order_proposal(conn: &Connection) -> rusqlite::Result<Vec<ProposalGroup>>
     }
     Ok(groups)
 }
+
+/// The stock recount of `--check-db`: products and documents, stock and
+/// value from the ledger, products below zero, average costs that differ
+/// from a replay of the purchases, lots that hold more than the stock.
+pub fn recount_report(conn: &Connection, today: NaiveDate) -> rusqlite::Result<String> {
+    let count = |sql: &str| -> rusqlite::Result<i64> { conn.query_row(sql, [], |r| r.get(0)) };
+    let mut out = String::new();
+    out.push_str(&format!("products: {} ({} active)\n", count("SELECT count(*) FROM products")?, count("SELECT count(*) FROM products WHERE active = 1")?));
+    out.push_str(&format!("documents: {} (lines {})\n", count("SELECT count(*) FROM documents")?, count("SELECT count(*) FROM document_lines")?));
+    let list = product_list(conn, today)?;
+    let units: i64 = list.iter().map(|p| p.stock.max(0)).sum();
+    let value: i64 = list.iter().map(|p| p.stock_value_cents).sum();
+    // Plain text for any Notepad: "EUR", not the euro sign.
+    out.push_str(&format!("stock: {units} units, value {} EUR at average cost\n", crate::fmt::money_plain(value, true)));
+    let below: Vec<String> = list.iter().filter(|p| p.stock < 0).map(|p| format!("  {} {} {}: {}", p.product.data.sku, p.product.data.name, p.product.data.variant, p.stock)).collect();
+    out.push_str(&format!("products below zero (fix with a count): {}\n", below.len()));
+    for line in below {
+        out.push_str(&line);
+        out.push('\n');
+    }
+    // Average cost: what is stored against a replay (without writing).
+    let mut drift = Vec::new();
+    for p in &list {
+        let stored = p.product.avg_cost_cents;
+        let mut stmt = conn.prepare(
+            "SELECT d.kind, l.qty, l.unit_cost_cents FROM document_lines l JOIN documents d ON d.id = l.document_id
+             WHERE l.product_id = ?1 AND d.kind <> 'order' ORDER BY d.date, d.id, l.id",
+        )?;
+        let mut rows = stmt.query([p.product.id])?;
+        let (mut s, mut avg) = (0i64, None::<i64>);
+        while let Some(r) = rows.next()? {
+            let kind: String = r.get(0)?;
+            let qty: i64 = r.get(1)?;
+            let cost: i64 = r.get(2)?;
+            if kind == "receipt" || kind == "return_supplier" {
+                avg = Some(apply_purchase(s, avg.unwrap_or(cost), qty, cost));
+            }
+            s += qty;
+        }
+        if let Some(avg) = avg {
+            if avg != stored {
+                drift.push(format!("  {} {}: stored {} replay {}", p.product.data.sku, p.product.data.name, stored, avg));
+            }
+        }
+    }
+    out.push_str(&format!("average costs that differ from a replay: {}\n", drift.len()));
+    for line in drift {
+        out.push_str(&line);
+        out.push('\n');
+    }
+    let lots_over: i64 = count(
+        "SELECT count(*) FROM (SELECT l.product_id, sum(l.qty_left) AS lots, v.stock FROM v_lots l JOIN v_stock v ON v.product_id = l.product_id
+         WHERE l.qty_left > 0 GROUP BY l.product_id HAVING lots > max(v.stock, 0))",
+    )?;
+    out.push_str(&format!("products whose lots hold more than the stock: {lots_over}\n"));
+    Ok(out)
+}

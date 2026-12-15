@@ -75,3 +75,15 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 - **The product import recognises the columns by their titles** (Spanish or English synonyms) instead of a mapping screen: the owner's list is small and the preview shows which columns were understood. Rows are matched to existing products by barcode, then internal code, then (when the row has neither) by name and flavour/size, so importing a list twice updates instead of doubling.
 - **Imported stock becomes one count document ("Importación")** with the differences, so the ledger stays the only source of stock. A wrong barcode is dropped with a warning (the row still imports); a row without a name, or repeated in the file, is skipped. Missing categories and suppliers are created by name.
 - **The import is also on the command line** (`--import-products <file> [--apply]`), writing its plan or result to `logs\`, for loading a list before the first start at the club.
+
+## Install, backups, updates, demo (stage 6)
+
+- **Backups always go to `copias\` next to the program**, plus up to five extra folders chosen in Ajustes. A club that never opens Ajustes still has daily copies; the extra folder (USB, synced cloud folder) protects against a dead disk.
+- **The zip password is optional and empty by default**, as the spec lists it; Ajustes warns before saving one that a forgotten password makes the copies unreadable (the members program dropped encryption for that reason). Restore asks for the password when a zip needs one.
+- **Backups include the PDFs of `documentos\`** besides the database, the JSON of every table and the photos: notes already handed out can be printed again after a disk loss.
+- **The daily backup hour is 13:00 by default**: the club computer is on at midday; the scheduler also catches up as soon as the computer is on after that hour. The demo is backed up only by hand.
+- **The update watcher is the members program's, with its own exe name**, so both programs can share one network folder: each takes only its own exe. A dropped file must be a Windows program over 1 MB that carries the name "almacen", otherwise it is set aside as `almacen.rechazado.exe`.
+- **The installer puts an "Almacén" shortcut with the program's icon on the desktop** and switches on the start with Windows in `settings.json`; the program itself writes the autostart entry `SimpleWarehouse`. It never touches the members program or its folder, so the club logo is uploaded once in Ajustes, General rather than copied from there.
+- **The network kit makes its own local user `almacen`** and reuses the share "red 1" when it exists; with the members program's shared folder already in place, no network setup is needed at all.
+- **`--seed-demo` is deterministic** (fixed random seed): the demo is the same at every run, so screenshots and figures can be compared. Every document goes through the same functions as the screens; nothing is inserted directly, so the demo adds up.
+- **`--check-db` replays the average costs and checks lots against stock without writing anything**; a wrong stock is fixed on screen with a count.

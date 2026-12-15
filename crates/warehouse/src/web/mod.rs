@@ -85,6 +85,7 @@ pub async fn blocking<T: Send + 'static>(work: impl FnOnce() -> ApiResult<T> + S
 mod catalog_api;
 pub mod docs_api;
 mod print_api;
+mod reports_api;
 mod settings_api;
 
 /// A PDF answer the browser saves under `name`.
@@ -111,6 +112,7 @@ pub fn router(state: AppState) -> Router {
         .merge(catalog_api::routes())
         .merge(print_api::routes())
         .merge(docs_api::routes())
+        .merge(reports_api::routes())
         .fallback(static_file)
         .layer(middleware::from_fn_with_state(state.clone(), local_only))
         .with_state(state)

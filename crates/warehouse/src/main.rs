@@ -9,14 +9,17 @@ mod app;
 mod config;
 mod db;
 mod docpdf;
+mod export;
 mod fmt;
 mod i18n;
+mod import;
 mod logger;
 mod lots;
 mod logo;
 mod media;
 mod paths;
 mod pdf;
+mod reports;
 mod settings;
 mod stats;
 mod stock;
@@ -46,6 +49,9 @@ struct Args {
     after_update: bool,
     /// Integrity check and stock recount report, then exit.
     check_db: bool,
+    /// Import a product list (CSV or Excel): plan only, or write with `apply`.
+    import_products: Option<String>,
+    apply: bool,
     unknown: Vec<String>,
 }
 
@@ -61,6 +67,8 @@ fn parse_args() -> Args {
                 args.no_browser = true;
             }
             "--check-db" => args.check_db = true,
+            "--import-products" => args.import_products = raw.next(),
+            "--apply" => args.apply = true,
             _ => args.unknown.push(arg),
         }
     }
@@ -104,6 +112,17 @@ fn main() {
         };
         let _ = std::fs::write(paths.logs.join("check-db.txt"), text.replace('\n', "\r\n"));
         log::info!("database check written to logs\\check-db.txt");
+        return;
+    }
+
+    if let Some(file) = args.import_products.as_deref() {
+        let text = match import_products(&paths, file, args.apply) {
+            Ok(text) => text,
+            Err(err) => format!("ERROR: {err:#}\n"),
+        };
+        let name = if args.apply { "import-products-applied.txt" } else { "import-products-plan.txt" };
+        let _ = std::fs::write(paths.logs.join(name), text.replace('\n', "\r\n"));
+        log::info!("product import report written to logs\\{name}");
         return;
     }
 
@@ -204,6 +223,31 @@ fn check_db(paths: &Paths) -> anyhow::Result<String> {
     let integrity: String = conn.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     Ok(format!("Almacén {}\nintegrity: {integrity}\nschema version: {version}\n", env!("CARGO_PKG_VERSION")))
+}
+
+/// `--import-products <file> [--apply]`: the plan of a product import, or
+/// the import itself (the program must be closed to write).
+fn import_products(paths: &Paths, file: &str, apply: bool) -> anyhow::Result<String> {
+    let bytes = std::fs::read(file).map_err(|e| anyhow::anyhow!("{file}: {e}"))?;
+    let table = import::read_table(&bytes, file)?;
+    let _instance = if apply {
+        match winutil::claim_single_instance(&instance_name(paths)) {
+            Instance::First(guard) => Some(guard),
+            Instance::AlreadyRunning => anyhow::bail!("Almacén is running: close it before applying the import"),
+        }
+    } else {
+        None
+    };
+    let db = Db::open(&paths.db)?;
+    let mut conn = db.lock();
+    let plan = import::plan(&conn, &table)?;
+    if !apply {
+        return Ok(import::report(&plan, None));
+    }
+    let tx = conn.transaction()?;
+    let number = import::apply(&tx, &plan, app::today(), &app::now_string()).map_err(|e| anyhow::anyhow!("{}", e.message))?;
+    tx.commit()?;
+    Ok(import::report(&plan, Some(&number)))
 }
 
 /// Name of the single-instance mutex: one per installation folder.

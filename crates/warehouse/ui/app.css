@@ -695,3 +695,24 @@ input.invalid { border-color: var(--bad) !important; background: #fff3f2 !import
 .proposal-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
 .proposal-head h2 { margin: 0; }
 .proposal-group .tbl input.qty { width: 70px; height: 28px; text-align: right; }
+
+/* ---------- statistics, exports, import ---------- */
+#statsPane { min-height: 100%; }
+.panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.panel-head h2 { margin: 0; flex: 1 1 auto; }
+.panel-head input[type=date], .panel-head select { height: 26px; }
+.panel-tools { display: inline-flex; gap: 10px; align-items: center; }
+.report-links { display: inline-flex; gap: 6px; }
+.link-btn { border: 0; background: none; color: var(--accent); cursor: pointer; font-weight: 600; font-size: 12px; padding: 2px 4px; border-radius: 6px; }
+.link-btn:hover { background: var(--accent-bg); }
+.mini-seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--fill); gap: 2px; }
+.mini-seg button { border: 0; background: none; height: 22px; padding: 0 9px; border-radius: 6px; cursor: pointer; font-size: 12px; color: var(--text-2); }
+.mini-seg button.active { background: #fff; color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+.share { display: inline-block; width: 90px; height: 7px; border-radius: 4px; background: var(--fill); overflow: hidden; vertical-align: middle; }
+.share i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.cash-total { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.cash-expected b { color: var(--ok-text); font-size: 15px; }
+.export-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+.scroll.import-scroll { max-height: 230px; margin-top: 8px; }
+.tbl a { color: inherit; text-decoration: none; }
+.tbl a:hover { color: var(--accent); text-decoration: underline; }

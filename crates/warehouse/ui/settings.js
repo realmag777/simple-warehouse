@@ -208,3 +208,107 @@ registerSettings('categories', 'set.categories', async (box, reload) => {
     h('hr'),
     h('div', { class: 'set-line' }, add, h('button', { class: 'btn small', type: 'button', onclick: create }, t('app.add'))));
 });
+
+// ---------------------------------------------------------------- Exportar
+
+registerSettings('export', 'set.export', async (box) => {
+  const today = S.boot.today;
+  const from = h('input', { type: 'date', value: today.slice(0, 4) + '-01-01' });
+  const to = h('input', { type: 'date', value: today });
+  const year = h('input', { type: 'number', class: 'narrow-num', value: today.slice(0, 4), min: '2000', max: '2100' });
+  const file = (name, query) => async () => {
+    try { await download('/api/export/' + name + (query ? query() : ''), name.replace('.csv', '') + '-' + today + '.csv'); } catch (err) { showError(err); }
+  };
+  const period = () => '?from=' + from.value + '&to=' + to.value;
+  const line = (labelKey, helpKey, action, extra) => h('div', { class: 'export-line' },
+    h('div', null, h('b', null, t(labelKey)), h('div', { class: 'set-help', style: 'margin:2px 0 0' }, t(helpKey))),
+    extra || h('span'),
+    h('button', { class: 'btn small', type: 'button', onclick: action }, t('set.export_csv')));
+  setChildren(box,
+    h('p', { class: 'set-help' }, t('set.export_help')),
+    h('div', { class: 'kv', style: 'margin-bottom:10px' }, kvRow('set.export_period', h('span', { class: 'logo-line' }, from, '–', to))),
+    line('set.export_products', 'set.export_products_help', file('productos.csv')),
+    line('set.export_suppliers', 'set.export_suppliers_help', file('proveedores.csv')),
+    line('set.export_documents', 'set.export_documents_help', file('documentos.csv', period)),
+    line('set.export_sales_month', 'set.export_sales_month_help', file('ventas-por-mes.csv', () => '?year=' + year.value), year),
+    line('set.export_audit', 'set.export_audit_help', file('historial.csv', period)));
+});
+
+// ---------------------------------------------------------------- Importar
+
+registerSettings('import', 'set.import', async (box) => {
+  const picker = h('input', { type: 'file', accept: '.csv,.txt,.xlsx,.xls,.ods', hidden: true });
+  const result = h('div', { class: 'import-result' });
+  let chosen = null;
+  const send = async (path) => {
+    const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(chosen.name).replace(/%20/g, ' ') }, body: chosen });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error ? t(data.error) : 'HTTP ' + response.status);
+    return data;
+  };
+  // "price: 49,90 → 52,90" with the field name in the interface language.
+  const FIELD = { name: 'f.name', variant: 'f.variant', cost: 'f.cost_cents', price: 'f.price_cents', brand: 'f.brand', location: 'f.location', min_stock: 'f.min_stock', ean: 'f.ean', stock: 'export.stock' };
+  const change = (text) => {
+    const at = text.indexOf(':');
+    const field = text.slice(0, at);
+    return FIELD[field] ? t(FIELD[field]) + text.slice(at) : text;
+  };
+  const warning = (w) => {
+    const [key, detail] = w.split(':');
+    return t(key) + (detail ? ' (' + detail + ')' : '');
+  };
+  const preview = async () => {
+    setChildren(result, h('p', null, t('app.loading')));
+    try {
+      const plan = await send('/api/import/preview');
+      setChildren(result,
+        h('div', { class: 'month-box' },
+          h('div', null, h('div', { class: 'k' }, t('import.new')), h('div', { class: 'v' }, plan.created)),
+          h('div', null, h('div', { class: 'k' }, t('import.updated')), h('div', { class: 'v' }, plan.updated))),
+        h('p', { class: 'set-help' }, t('import.summary', { skipped: plan.skipped, stock: plan.stock_rows }),
+          plan.new_categories.length ? h('br') : null, plan.new_categories.length ? t('import.new_categories', { list: plan.new_categories.join(', ') }) : null,
+          plan.new_suppliers.length ? h('br') : null, plan.new_suppliers.length ? t('import.new_suppliers', { list: plan.new_suppliers.join(', ') }) : null,
+          h('br'), t('import.columns', { list: plan.columns.map((c) => c[1]).join(', ') })),
+        h('div', { class: 'scroll import-scroll' }, h('table', { class: 'tbl' },
+          h('thead', null, h('tr', null, h('th', null, t('import.line')), h('th', null, t('import.action')), h('th', null, t('lines.product')), h('th', null, t('import.changes')))),
+          h('tbody', null, plan.rows.map((r) => h('tr', { class: r.action === 'skip' ? 'dim' : '' },
+            h('td', null, r.line), h('td', null, t('import.action_' + r.action)), h('td', null, r.title),
+            h('td', { class: 'small' }, r.changes.map(change).join(' · '), r.warnings.length ? h('div', { class: 'short-stock' }, r.warnings.map(warning).join(' · ')) : null)))))),
+        h('div', { class: 'set-actions' },
+          h('button', { class: 'btn primary', type: 'button', disabled: !(plan.created + plan.updated), onclick: apply }, t('import.apply', { n: plan.created + plan.updated }))));
+    } catch (err) {
+      setChildren(result, h('p', { class: 'short-stock' }, err.message));
+    }
+  };
+  const apply = async () => {
+    const yes = await confirmModal(t('import.apply_title'), t('import.apply_text'), t('import.apply_short'));
+    if (!yes) return;
+    try {
+      const res = await send('/api/import/apply');
+      toastOk(t('import.done', { created: res.created, updated: res.updated }));
+      await loadCatalog();
+      await reloadList();
+      await loadOverview();
+      setChildren(result, h('p', null, t('import.done', { created: res.created, updated: res.updated }) + (res.count_number ? ' · ' + t('import.stock_doc', { n: res.count_number }) : '')));
+    } catch (err) { showError(err); }
+  };
+  picker.addEventListener('change', () => {
+    chosen = picker.files[0];
+    picker.value = '';
+    if (chosen) preview();
+  });
+  const template = () => {
+    const header = ['Nombre', 'Marca', 'Sabor/Tamaño', 'Código de barras', 'Código interno', 'Categoría', 'Proveedor', 'Coste', 'PVP', 'Stock', 'Stock mínimo', 'Ubicación'];
+    const blob = new Blob(['﻿' + header.join(';') + '\r\n'], { type: 'text/csv' });
+    const link = h('a', { href: URL.createObjectURL(blob), download: 'plantilla-productos.csv' });
+    document.body.append(link);
+    link.click();
+    link.remove();
+  };
+  setChildren(box,
+    h('p', { class: 'set-help' }, t('import.help')),
+    h('div', { class: 'set-actions', style: 'margin-top:0' },
+      h('button', { class: 'btn primary', type: 'button', onclick: () => picker.click() }, t('import.choose')),
+      h('button', { class: 'btn', type: 'button', onclick: template }, t('import.template')), picker),
+    result);
+});

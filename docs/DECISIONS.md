@@ -64,3 +64,14 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 - **The count sheet does not print the program's stock** (a blind count): it lists code, product, location and barcode with an empty "Contado" column. The screen shows program stock and difference while typing.
 - **Counting scope: everything, one location or one category**, matching the spec's "per location or category" sheet. The typed counts are kept in the browser until confirmed.
 - **"Pedir" proposes, per default supplier, every active product at or under its minimum, up to its "pedir hasta" (minimum × 2 when empty)**; products already in an open order are left out. Each supplier's proposal becomes an order (P…) with one button; products without a supplier need one chosen first. An order moves no stock; "Recibir" on an open order opens a receipt with its lines, and saving it marks the order received.
+
+## Reports, exports, import (stage 5)
+
+- **Statistics are computed from the ledger on every opening**, never stored: the figures of the top bar, the cards, the reports and the CSV files always agree.
+- **The stock value at each month's end is replayed from the ledger** (units × the average cost of that moment) instead of month-end snapshots. It needs no job at midnight (the club computer is off at night) and also covers the months before the program was installed once their documents are in it.
+- **Margin % in the statistics is the share of the sales** (margin / sales), like the product card.
+- **Caja del día counts sales minus returns per payment method; "efectivo en caja" is the net of cash** (no opening float: the spec does not mention one). Its PDF ("Cierre de caja") is kept in `documentos\caja\<year>\`.
+- **Every report of the statistics pane has CSV and PDF links**; the data exports (products, suppliers, documents with lines, sales per product per month, history of changes) are in Ajustes, Exportar, as in the members program.
+- **The product import recognises the columns by their titles** (Spanish or English synonyms) instead of a mapping screen: the owner's list is small and the preview shows which columns were understood. Rows are matched to existing products by barcode, then internal code, then (when the row has neither) by name and flavour/size, so importing a list twice updates instead of doubling.
+- **Imported stock becomes one count document ("Importación")** with the differences, so the ledger stays the only source of stock. A wrong barcode is dropped with a warning (the row still imports); a row without a name, or repeated in the file, is skipped. Missing categories and suppliers are created by name.
+- **The import is also on the command line** (`--import-products <file> [--apply]`), writing its plan or result to `logs\`, for loading a list before the first start at the club.

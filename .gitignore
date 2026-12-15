@@ -1,0 +1,12 @@
+/target/
+/run/
+/out/
+/vendor/
+/.cargo-home/
+data*/
+settings.json
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+CLAUDE.local.md

@@ -17,7 +17,7 @@ to the voice wherever the picture needs more time than the sentence gives.
 | Step | Script | Output (git-ignored) |
 |---|---|---|
 | Throw-away demo copy on port 8792 | see below | `run/promo-stand/` |
-| Voice, one file per scene | `voice.es.json` + `ai-video-toolkit/scripts/tts.mjs` | `run/promo/voice/*.mp3` + character timings |
+| Voice, one file per scene | `voice.es.json` + an ElevenLabs text-to-speech script with character timings (not in this repository) | `run/promo/voice/*.mp3` + character timings |
 | Real screens, one still per step and per typed character | `capture.mjs` | `run/promo/stills/`, `run/promo/beats.json` |
 | Timeline: each click on the word that names it | `timeline.mjs` | `run/promo/timeline.json` |
 | Music stretched to the length by jumping back whole bars | `music.mjs <track> <bpm> <min s>` | `run/promo/music.wav` |

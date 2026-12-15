@@ -1,0 +1,407 @@
+1
+00:00:01,450 --> 00:00:02,356
+Esto es Almacén,
+
+2
+00:00:02,356 --> 00:00:04,072
+el programa de stock de Sparta Club.
+
+3
+00:00:04,255 --> 00:00:05,706
+Te enseño, paso a paso,
+
+4
+00:00:05,706 --> 00:00:07,562
+todo lo que vas a usar en el día a día.
+
+5
+00:00:08,117 --> 00:00:09,671
+Primero, el proveedor.
+
+6
+00:00:09,998 --> 00:00:11,542
+Pulsa Proveedores y luego,
+
+7
+00:00:11,542 --> 00:00:12,608
+Nuevo proveedor.
+
+8
+00:00:12,865 --> 00:00:14,050
+Escribe el nombre,
+
+9
+00:00:14,050 --> 00:00:16,438
+el teléfono y el correo,
+
+10
+00:00:17,052 --> 00:00:18,143
+y pulsa Guardar.
+
+11
+00:00:18,143 --> 00:00:18,861
+Hecho.
+
+12
+00:00:19,440 --> 00:00:23,618
+Ahora, un producto nuevo.
+
+13
+00:00:24,189 --> 00:00:27,287
+En Productos, pulsa Nuevo producto.
+
+14
+00:00:27,405 --> 00:00:28,601
+Escribe el nombre,
+
+15
+00:00:28,601 --> 00:00:31,058
+la marca y el tamaño.
+
+16
+00:00:31,164 --> 00:00:33,020
+Elige la categoría y el proveedor.
+
+17
+00:00:33,684 --> 00:00:35,214
+Si tiene código de barras,
+
+18
+00:00:35,262 --> 00:00:37,617
+pásale el lector o escríbelo a mano.
+
+19
+00:00:37,759 --> 00:00:40,149
+Pon el precio de compra y el de venta:
+
+20
+00:00:40,220 --> 00:00:41,751
+el margen sale solo.
+
+21
+00:00:41,892 --> 00:00:44,351
+Indica el stock mínimo y dónde se guarda,
+
+22
+00:00:44,446 --> 00:00:45,617
+y pulsa Guardar.
+
+23
+00:00:46,245 --> 00:00:47,406
+Llega la mercancía.
+
+24
+00:00:47,406 --> 00:00:49,726
+Pulsa Recibir y elige el proveedor.
+
+25
+00:00:50,123 --> 00:00:52,187
+Pasa el lector por el código de barras,
+
+26
+00:00:52,247 --> 00:00:53,999
+y el producto aparece en la lista.
+
+27
+00:00:54,047 --> 00:00:55,614
+Pon cuántas unidades llegan
+
+28
+00:00:55,614 --> 00:00:56,889
+y el precio de compra,
+
+29
+00:00:57,040 --> 00:00:59,291
+y pulsa Guardar recepción.
+
+30
+00:00:59,490 --> 00:01:00,951
+El stock sube solo.
+
+31
+00:01:01,553 --> 00:01:03,095
+¿No tienes el lector a mano?
+
+32
+00:01:03,515 --> 00:01:05,858
+Pulsa Recibir, elige el proveedor,
+
+33
+00:01:06,058 --> 00:01:07,579
+y escribe parte del nombre,
+
+34
+00:01:07,579 --> 00:01:09,179
+por ejemplo, creatina.
+
+35
+00:01:09,576 --> 00:01:11,327
+Elige el producto en la lista.
+
+36
+00:01:11,526 --> 00:01:13,626
+Y si llega algo que todavía no existe,
+
+37
+00:01:13,651 --> 00:01:16,621
+pulsa Producto nuevo y lo creas ahí mismo.
+
+38
+00:01:16,646 --> 00:01:18,049
+Lo demás, igual:
+
+39
+00:01:18,283 --> 00:01:20,162
+cantidad, precio,
+
+40
+00:01:20,257 --> 00:01:21,590
+y Guardar recepción.
+
+41
+00:01:22,157 --> 00:01:24,187
+Para vender, pulsa Vender.
+
+42
+00:01:24,734 --> 00:01:26,313
+Escanea el producto,
+
+43
+00:01:26,313 --> 00:01:28,285
+y entra en la cuenta con su precio.
+
+44
+00:01:28,508 --> 00:01:29,829
+Elige cómo paga:
+
+45
+00:01:30,040 --> 00:01:32,952
+efectivo, tarjeta o Bizum.
+
+46
+00:01:33,245 --> 00:01:34,531
+Y pulsa Cobrar.
+
+47
+00:01:34,951 --> 00:01:35,681
+Listo:
+
+48
+00:01:35,764 --> 00:01:38,409
+el stock baja y la venta queda apuntada.
+
+49
+00:01:38,965 --> 00:01:40,658
+También puedes vender sin lector:
+
+50
+00:01:40,799 --> 00:01:43,293
+escribe el nombre y elige el producto.
+
+51
+00:01:43,504 --> 00:01:45,952
+Con el más y el menos cambias la cantidad.
+
+52
+00:01:46,128 --> 00:01:47,451
+Si paga en efectivo,
+
+53
+00:01:47,451 --> 00:01:48,926
+escribe lo que te entrega,
+
+54
+00:01:48,926 --> 00:01:50,561
+y el programa te dice el cambio.
+
+55
+00:01:50,563 --> 00:01:51,675
+Y pulsa Cobrar.
+
+56
+00:01:52,339 --> 00:01:53,813
+Todo lo que haces queda guardado en
+
+57
+00:01:53,813 --> 00:01:54,557
+Documentos.
+
+58
+00:01:54,557 --> 00:01:56,333
+Con los filtros de arriba ves solo las
+
+59
+00:01:56,333 --> 00:01:59,303
+ventas, las recepciones o los ajustes.
+
+60
+00:01:59,433 --> 00:02:01,021
+Pulsa uno para abrirlo:
+
+61
+00:02:01,221 --> 00:02:02,347
+desde aquí lo imprimes
+
+62
+00:02:02,347 --> 00:02:03,634
+o lo guardas en PDF.
+
+63
+00:02:03,926 --> 00:02:04,994
+Y si te equivocaste,
+
+64
+00:02:04,994 --> 00:02:06,225
+Anular lo deshace,
+
+65
+00:02:06,225 --> 00:02:07,360
+sin borrar nada.
+
+66
+00:02:07,939 --> 00:02:09,087
+Si algo se rompe,
+
+67
+00:02:09,204 --> 00:02:10,702
+caduca o lo regalas,
+
+68
+00:02:10,702 --> 00:02:11,757
+haz un ajuste.
+
+69
+00:02:11,921 --> 00:02:13,082
+Pulsa Nuevo documento
+
+70
+00:02:13,082 --> 00:02:15,112
+y elige Ajuste de stock.
+
+71
+00:02:15,207 --> 00:02:16,436
+Elige el motivo,
+
+72
+00:02:16,635 --> 00:02:19,795
+busca el producto y pon cuántas unidades.
+
+73
+00:02:19,937 --> 00:02:20,701
+Guardar:
+
+74
+00:02:20,877 --> 00:02:23,290
+el stock baja, y queda apuntado el porqué.
+
+75
+00:02:23,869 --> 00:02:25,343
+Si un cliente te devuelve algo,
+
+76
+00:02:25,343 --> 00:02:27,141
+abre su venta y pulsa Devolución.
+
+77
+00:02:27,340 --> 00:02:28,697
+Marca lo que devuelve,
+
+78
+00:02:28,792 --> 00:02:29,964
+escribe el motivo,
+
+79
+00:02:29,964 --> 00:02:31,718
+y confirma.
+
+80
+00:02:31,836 --> 00:02:33,473
+El producto vuelve al stock,
+
+81
+00:02:33,473 --> 00:02:35,085
+y se descuenta de las ventas.
+
+82
+00:02:35,641 --> 00:02:36,663
+Cuando algo se acaba,
+
+83
+00:02:36,663 --> 00:02:37,613
+pulsa Pedir.
+
+84
+00:02:37,986 --> 00:02:39,588
+El programa te propone qué pedir a cada
+
+85
+00:02:39,588 --> 00:02:40,341
+proveedor.
+
+86
+00:02:40,761 --> 00:02:41,783
+Revisa las cantidades
+
+87
+00:02:41,783 --> 00:02:43,174
+y pulsa Crear pedido.
+
+88
+00:02:43,187 --> 00:02:44,476
+Cuando llegue la mercancía,
+
+89
+00:02:44,476 --> 00:02:46,227
+abre el pedido y pulsa Recibir:
+
+90
+00:02:46,392 --> 00:02:47,969
+la recepción se rellena sola.
+
+91
+00:02:48,075 --> 00:02:49,467
+Solo tienes que guardarla.
+
+92
+00:02:49,987 --> 00:02:52,145
+Una vez al mes, cuenta lo que hay.
+
+93
+00:02:52,715 --> 00:02:55,430
+Pulsa Nuevo documento y elige Recuento.
+
+94
+00:02:55,850 --> 00:02:56,872
+Elige una ubicación,
+
+95
+00:02:56,872 --> 00:02:58,460
+por ejemplo, la nevera,
+
+96
+00:02:58,671 --> 00:03:00,167
+y escribe lo que cuentas.
+
+97
+00:03:00,552 --> 00:03:02,512
+El programa te marca las diferencias.
+
+98
+00:03:02,770 --> 00:03:05,229
+Pulsa Confirmar recuento,
+
+99
+00:03:05,370 --> 00:03:07,296
+y el stock queda corregido.
+
+100
+00:03:07,863 --> 00:03:09,256
+Arriba ves las ventas de hoy
+
+101
+00:03:09,256 --> 00:03:10,487
+y lo que se está acabando.
+
+102
+00:03:10,487 --> 00:03:11,472
+Así de fácil.

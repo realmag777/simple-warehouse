@@ -1,9 +1,16 @@
-# Tutorial video (Spanish, about 58 s)
+# Tutorial video (Spanish)
 
-A short tutorial for the gym staff: add a supplier, receive goods with the
-scanner, sell at the counter. Every picture is a real screen of the program;
-the cursor, zoom, highlights and subtitles are drawn on top, synchronised
-with the voice word by word.
+A step-by-step guide for the gym staff, about 3 min 15 s, in 11 chapters:
+new supplier, new product, receiving with and without the scanner, selling
+with and without it, documents, a stock adjustment, a customer return, an
+order to a supplier, a stock count. Every picture is a real screen of the
+program; the cursor, zoom, highlights and subtitles are drawn on top,
+synchronised with the voice word by word. The first 1-minute cut (supplier,
+receive, sell) is at git tag `promo-es-v1`.
+
+`capture.mjs` defines the film: the scene list, the title and end cards and
+every beat with the word it is anchored to. `timeline.mjs` adds a short pause
+to the voice wherever the picture needs more time than the sentence gives.
 
 ## Pipeline
 
@@ -15,10 +22,21 @@ with the voice word by word.
 | Timeline: each click on the word that names it | `timeline.mjs` | `run/promo/timeline.json` |
 | Music stretched to the length by jumping back whole bars | `music.mjs <track> <bpm> <min s>` | `run/promo/music.wav` |
 | Picture, frame by frame in headless Edge | `render.mjs` (`--at t1,t2` for single frames) | `run/promo/picture.mp4` |
-| Sound mix and final file | `audio.mjs` | `out/promo/almacen-tutorial-es.mp4` + `.srt` |
+| Sound mix and final file | `audio.mjs` (`OUT=<name>`) | `out/promo/<name>.mp4` + `.srt` |
 
 Order: stand, voice, `capture.mjs`, `timeline.mjs`, `music.mjs`, then
-`TOTAL=<music length> node tools/promo/render.mjs`, then `audio.mjs`.
+`TOTAL=<music end> node tools/promo/render.mjs`, then
+`TOTAL=<music end> OUT=almacen-guia-es node tools/promo/audio.mjs`.
+`TOTAL` is where the music has faded out (`silencedetect` at -45 dB), so the
+final chord sounds over the end card.
+
+The intro voice `s0x_intro` is spliced from two takes: the first sentence of
+`s1_intro` (the program's name was clearer there) and the rest of `s0_intro`.
+
+Music of the full guide: a new ElevenLabs Music track made for it (196 s,
+same prompt style as the 1-minute cut), kept with its prompt in a music
+library outside the repository; its lead-in silence trimmed and one bar
+repeated by `music.mjs`.
 
 The demo copy is separate from the development stand:
 

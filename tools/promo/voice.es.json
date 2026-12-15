@@ -1,12 +1,97 @@
 {
-  "_about": "Spanish voice-over of the Almacen tutorial, one file per scene. Voice: Lucas (ElevenLabs library voice used before for es-ES).",
+  "_about": "Spanish voice-over of the Almacen tutorial, one file per scene. Voice: Lucas (ElevenLabs library voice used before for es-ES). s1_intro belongs to the first 1-minute cut; the full guide opens with s0_intro.",
   "model_id": "eleven_multilingual_v2",
-  "voice_settings": { "stability": 0.5, "similarity_boost": 0.8, "style": 0.3, "use_speaker_boost": true, "speed": 1.0 },
+  "voice_settings": {
+    "stability": 0.5,
+    "similarity_boost": 0.8,
+    "style": 0.3,
+    "use_speaker_boost": true,
+    "speed": 1
+  },
   "cast": [
-    { "hero": "s1_intro", "voice_id": "HvGHhLAx7UNxYofHDPRW", "voice": "lucas", "text": "Esto es Almacén, el programa de stock de Sparta Club. En un minuto te enseño lo básico." },
-    { "hero": "s2_proveedor", "voice_id": "HvGHhLAx7UNxYofHDPRW", "voice": "lucas", "text": "Primero, el proveedor. Pulsa Proveedores y luego, Nuevo proveedor. Escribe el nombre, el teléfono y el correo, y pulsa Guardar. Hecho." },
-    { "hero": "s3_recibir", "voice_id": "HvGHhLAx7UNxYofHDPRW", "voice": "lucas", "text": "Llega la mercancía. Pulsa Recibir y elige el proveedor. Pasa el lector por el código de barras, y el producto aparece en la lista. Pon cuántas unidades llegan y el precio de compra, y pulsa Guardar recepción. El stock sube solo." },
-    { "hero": "s4_vender", "voice_id": "HvGHhLAx7UNxYofHDPRW", "voice": "lucas", "text": "Para vender, pulsa Vender. Escanea el producto, y entra en la cuenta con su precio. Elige cómo paga: efectivo, tarjeta o Bizum. Y pulsa Cobrar. Listo: el stock baja y la venta queda apuntada." },
-    { "hero": "s5_cierre", "voice_id": "HvGHhLAx7UNxYofHDPRW", "voice": "lucas", "text": "Arriba ves las ventas de hoy y lo que se está acabando. Así de fácil." }
+    {
+      "hero": "s1_intro",
+      "voice_id": "HvGHhLAx7UNxYofHDPRW",
+      "voice": "lucas",
+      "text": "Esto es Almacén, el programa de stock de Sparta Club. En un minuto te enseño lo básico."
+    },
+    {
+      "hero": "s2_proveedor",
+      "voice_id": "HvGHhLAx7UNxYofHDPRW",
+      "voice": "lucas",
+      "text": "Primero, el proveedor. Pulsa Proveedores y luego, Nuevo proveedor. Escribe el nombre, el teléfono y el correo, y pulsa Guardar. Hecho."
+    },
+    {
+      "hero": "s3_recibir",
+      "voice_id": "HvGHhLAx7UNxYofHDPRW",
+      "voice": "lucas",
+      "text": "Llega la mercancía. Pulsa Recibir y elige el proveedor. Pasa el lector por el código de barras, y el producto aparece en la lista. Pon cuántas unidades llegan y el precio de compra, y pulsa Guardar recepción. El stock sube solo."
+    },
+    {
+      "hero": "s4_vender",
+      "voice_id": "HvGHhLAx7UNxYofHDPRW",
+      "voice": "lucas",
+      "text": "Para vender, pulsa Vender. Escanea el producto, y entra en la cuenta con su precio. Elige cómo paga: efectivo, tarjeta o Bizum. Y pulsa Cobrar. Listo: el stock baja y la venta queda apuntada."
+    },
+    {
+      "hero": "s5_cierre",
+      "voice_id": "HvGHhLAx7UNxYofHDPRW",
+      "voice": "lucas",
+      "text": "Arriba ves las ventas de hoy y lo que se está acabando. Así de fácil."
+    },
+    {
+      "hero": "s0_intro",
+      "voice_id": "HvGHhLAx7UNxYofHDPRW",
+      "voice": "lucas",
+      "text": "Esto es Almacén, el programa de stock de Sparta Club. Te enseño, paso a paso, todo lo que vas a usar en el día a día."
+    },
+    {
+      "hero": "s2b_producto",
+      "voice_id": "HvGHhLAx7UNxYofHDPRW",
+      "voice": "lucas",
+      "text": "Ahora, un producto nuevo. En Productos, pulsa Nuevo producto. Escribe el nombre, la marca y el tamaño. Elige la categoría y el proveedor. Si tiene código de barras, pásale el lector o escríbelo a mano. Pon el precio de compra y el de venta: el margen sale solo. Indica el stock mínimo y dónde se guarda, y pulsa Guardar."
+    },
+    {
+      "hero": "s3b_manual",
+      "voice_id": "HvGHhLAx7UNxYofHDPRW",
+      "voice": "lucas",
+      "text": "¿No tienes el lector a mano? Pulsa Recibir, elige el proveedor, y escribe parte del nombre, por ejemplo, creatina. Elige el producto en la lista. Y si llega algo que todavía no existe, pulsa Producto nuevo y lo creas ahí mismo. Lo demás, igual: cantidad, precio, y Guardar recepción."
+    },
+    {
+      "hero": "s4b_manual",
+      "voice_id": "HvGHhLAx7UNxYofHDPRW",
+      "voice": "lucas",
+      "text": "También puedes vender sin lector: escribe el nombre y elige el producto. Con el más y el menos cambias la cantidad. Si paga en efectivo, escribe lo que te entrega, y el programa te dice el cambio. Y pulsa Cobrar."
+    },
+    {
+      "hero": "s5b_documentos",
+      "voice_id": "HvGHhLAx7UNxYofHDPRW",
+      "voice": "lucas",
+      "text": "Todo lo que haces queda guardado en Documentos. Con los filtros de arriba ves solo las ventas, las recepciones o los ajustes. Pulsa uno para abrirlo: desde aquí lo imprimes o lo guardas en PDF. Y si te equivocaste, Anular lo deshace, sin borrar nada."
+    },
+    {
+      "hero": "s6_ajuste",
+      "voice_id": "HvGHhLAx7UNxYofHDPRW",
+      "voice": "lucas",
+      "text": "Si algo se rompe, caduca o lo regalas, haz un ajuste. Pulsa Nuevo documento y elige Ajuste de stock. Elige el motivo, busca el producto y pon cuántas unidades. Guardar: el stock baja, y queda apuntado el porqué."
+    },
+    {
+      "hero": "s7_devolucion",
+      "voice_id": "HvGHhLAx7UNxYofHDPRW",
+      "voice": "lucas",
+      "text": "Si un cliente te devuelve algo, abre su venta y pulsa Devolución. Marca lo que devuelve, escribe el motivo, y confirma. El producto vuelve al stock, y se descuenta de las ventas."
+    },
+    {
+      "hero": "s8_pedido",
+      "voice_id": "HvGHhLAx7UNxYofHDPRW",
+      "voice": "lucas",
+      "text": "Cuando algo se acaba, pulsa Pedir. El programa te propone qué pedir a cada proveedor. Revisa las cantidades y pulsa Crear pedido. Cuando llegue la mercancía, abre el pedido y pulsa Recibir: la recepción se rellena sola. Solo tienes que guardarla."
+    },
+    {
+      "hero": "s9_recuento",
+      "voice_id": "HvGHhLAx7UNxYofHDPRW",
+      "voice": "lucas",
+      "text": "Una vez al mes, cuenta lo que hay. Pulsa Nuevo documento y elige Recuento. Elige una ubicación, por ejemplo, la nevera, y escribe lo que cuentas. El programa te marca las diferencias. Pulsa Confirmar recuento, y el stock queda corregido."
+    }
   ]
 }

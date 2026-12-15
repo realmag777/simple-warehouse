@@ -62,10 +62,10 @@ parts.push(`[m][vsc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=4
 parts.push(`[vmix][md][sfx]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.85,loudnorm=I=-14:TP=-2.5:LRA=11,aresample=48000[mix]`);
 
 ff([...inputs, '-filter_complex', parts.join(';'), '-map', '[mix]', '-t', total.toFixed(3), '-c:a', 'pcm_s16le', promo + 'mix.wav']);
-const final = out + 'almacen-tutorial-es.mp4';
+const final = out + (process.env.OUT || 'almacen-tutorial-es') + '.mp4';
 ff(['-i', promo + 'picture.mp4', '-i', promo + 'mix.wav', '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', total.toFixed(3), '-movflags', '+faststart', final]);
 
 // Subtitles.
 const ts = (t) => { const ms = Math.round(t * 1000); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
-writeFileSync(out + 'almacen-tutorial-es.srt', tl.subs.map((s, i) => `${i + 1}\n${ts(s.t0)} --> ${ts(s.t1)}\n${s.text}\n`).join('\n'));
+writeFileSync(out + (process.env.OUT || 'almacen-tutorial-es') + '.srt', tl.subs.map((s, i) => `${i + 1}\n${ts(s.t0)} --> ${ts(s.t1)}\n${s.text}\n`).join('\n'));
 console.log('written', final);

@@ -191,9 +191,10 @@ async function draw(t) {
     let x = WIN.x + 4;
     const y = 38;
     if (sc.num) {
-      ctx.beginPath(); ctx.arc(x + 19, y, 19, 0, Math.PI * 2); ctx.fillStyle = '#ffb020'; ctx.fill();
-      ctx.fillStyle = '#0b1a33'; ctx.textAlign = 'center'; ctx.fillText(sc.num, x + 19, y + 1);
-      x += 52;
+      const bw = Math.max(38, ctx.measureText(sc.num).width + 22);
+      roundRect(x, y - 19, bw, 38, 19); ctx.fillStyle = '#ffb020'; ctx.fill();
+      ctx.fillStyle = '#0b1a33'; ctx.textAlign = 'center'; ctx.fillText(sc.num, x + bw / 2, y + 1);
+      x += bw + 14;
     }
     ctx.textAlign = 'left'; ctx.fillStyle = '#fff';
     ctx.fillText(sc.label, x, y + 1);
@@ -218,8 +219,8 @@ async function draw(t) {
   const titleA = 1 - clamp((t - (tl.title.end - 0.6)) / 0.45, 0, 1);
   const endA = clamp((t - (tl.endCard.start + 0.15)) / 0.5, 0, 1);
   for (const [alpha, lines] of [
-    [titleA, ['Almacén', 'Proveedores · Recibir · Vender', 'Tutorial · 1 minuto']],
-    [endA, ['Almacén', '1 Proveedor   →   2 Recibir   →   3 Vender', 'Sparta Club']],
+    [titleA, tl.title.lines],
+    [endA, tl.endCard.lines],
   ]) {
     if (alpha <= 0) continue;
     const rise = (1 - easeOut(Math.min(1, alpha))) * 20;

@@ -1,10 +1,10 @@
 # Working rules for Claude Code in this repository
 
-Read `docs/HANDOFF.md` first (branches, code map, state), then `docs/SPEC.md` (what the program is), `docs/DECISIONS.md` (choices already made, newest at the end), `docs/LESSONS.md` (pitfalls already met) and `docs/CHANGELOG.md` (where the work stands). `docs/BUILD.md` explains the build.
+Working at the club? Read `docs/START-HERE.md` first (get, build, try, install, change, send back). Then `docs/HANDOFF.md` (branches, code map, state), then `docs/SPEC.md` (what the program is), `docs/DECISIONS.md` (choices already made, newest at the end), `docs/LESSONS.md` (pitfalls already met) and `docs/CHANGELOG.md` (where the work stands). `docs/BUILD.md` explains the build.
 
 ## What this is
 
-Branch `master2`: Almacén as a simple shop catalogue for the gym counter. Products as tiles with their picture, a search, a green + to add a product, and per product "Vender" (a sale) or "Consumo propio" (taken by the family or staff, out of stock without a sale). One Rust executable (`almacen.exe`), an axum server on `127.0.0.1:8787`, a plain SQLite database next to the exe (`data\tienda.db`), an interface in plain HTML/CSS/JS in Spanish (`ui/es.json`) with English (`ui/en.json`).
+Branch `master2`: Almacén as a simple shop catalogue for the gym counter. Products as tiles with their picture, a search, a green + to add a product, and per product "Vender" (a sale) or "Consumo propio" (taken by the family or staff, out of stock without a sale), with an optional "¿Para quién?" name; "Estadísticas" shows what was sold or taken, when and for whom. One Rust executable (`almacen.exe`), an axum server on `127.0.0.1:8787`, a plain SQLite database next to the exe (`data\tienda.db`), an interface in plain HTML/CSS/JS in Spanish (`ui/es.json`) with English (`ui/en.json`).
 
 Branch `main` keeps the complete stock program (tag `v0.8-simple`). Bring a piece of it back only when the owner asks for it, and keep the catalogue as simple as it is now.
 

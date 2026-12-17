@@ -1,6 +1,6 @@
 # Hand-over
 
-Read this first when you take the project over. Then `docs/SPEC.md` (what the program is), `docs/DECISIONS.md` (choices made, newest at the end), `docs/LESSONS.md` (pitfalls met) and `docs/OPERATIONS.md` (the tools for the club computer).
+Read this when you take the project over (at the club, `docs/START-HERE.md` comes first). Then `docs/SPEC.md` (what the program is), `docs/DECISIONS.md` (choices made, newest at the end), `docs/LESSONS.md` (pitfalls met) and `docs/OPERATIONS.md` (the tools for the club computer).
 
 ## Branches
 
@@ -29,5 +29,5 @@ The gym's shop as tiles: search, a green + to add a product, a product opens wit
 
 ## State
 
-- First version of the simple catalogue (tag `shop-v0.1`): unit tests (`cargo test`) and the screen check pass.
-- Open with the owner: whether "Consumo propio" should name who took it, whether a sale needs a payment method, whether a barcode scanner is used (the search field takes it as text today).
+- Simple catalogue at tag `shop-v0.3`: tiles with photos, Vender / Consumo propio with undo, ¿Para quién?, Estadísticas. 36 unit tests (`cargo test`) and the screen check (`tools/e2e/shop.mjs`, 43 checks) pass; the self-update test passes.
+- Open with the owner: see `docs/START-HERE.md`, section 8.

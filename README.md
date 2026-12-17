@@ -9,6 +9,8 @@ The shop of a gym as one screen: every product a tile with its picture, price an
 
 This is branch `master2`, the simple catalogue the club asked for after trying the complete stock program. The complete program (receipts, documents, lots, orders, counts, statistics) is on branch `main`, tag `v0.8-simple`.
 
+**Working on it at the club with Claude Code: start with [docs/START-HERE.md](docs/START-HERE.md).**
+
 ## Quick start (development)
 
 ```powershell

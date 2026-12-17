@@ -1,5 +1,7 @@
 # Simple Warehouse (Almacén)
 
+> **The version for the club is on branch [`master2`](https://github.com/realmag777/simple-warehouse/tree/master2)**: a simple catalogue of product tiles with Vender / Consumo propio and statistics. Working on it at the club: [`docs/START-HERE.md` on master2](https://github.com/realmag777/simple-warehouse/blob/master2/docs/START-HERE.md). This branch (`main`) keeps the earlier complete stock program.
+
 A small stock program for the counter of a gym that sells supplements and accessories: products, suppliers, goods in, sales, stock counts, orders to suppliers, margins and stock value.
 
 - One Windows executable, `almacen.exe`. No installer, no services, nothing to configure.

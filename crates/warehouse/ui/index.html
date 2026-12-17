@@ -8,6 +8,19 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<script>
+  // The old Edge of an un-updated Windows 10 cannot run this page: say so
+  // plainly instead of showing a broken screen. Old syntax on purpose.
+  (function () {
+    var ok = window.CSS && CSS.supports && CSS.supports('inset', '0') && CSS.supports('aspect-ratio', '1') && window.fetch && window.Promise;
+    if (!ok) {
+      document.write('<div style="padding:40px;font:18px Segoe UI,Arial,sans-serif;background:#fff3cd;color:#664d03">' +
+        '<b>Este navegador es demasiado antiguo para Almacén.</b><br><br>' +
+        'Instale Google Chrome y vuelva a abrir el programa: se abrirá solo en Chrome.' +
+        '</div>');
+    }
+  })();
+</script>
 <header class="top">
   <div class="brand">
     <img class="brand-logo" id="brandLogo" src="logo" alt="">

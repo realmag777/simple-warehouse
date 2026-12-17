@@ -30,6 +30,7 @@ impl App {
     }
 
     /// Change the settings in memory (the caller writes the file).
+    #[allow(dead_code)] // no settings screen in the simple catalogue
     pub fn update_settings(&self, change: impl FnOnce(&mut Settings)) {
         let mut guard = self.settings.write().unwrap_or_else(|p| p.into_inner());
         change(&mut guard);

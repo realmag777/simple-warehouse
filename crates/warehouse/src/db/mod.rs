@@ -1,4 +1,4 @@
-//! Plain SQLite database (`data\almacen.db`): open, migrate, small helpers.
+//! Plain SQLite database (`data\tienda.db`): open, migrate, small helpers.
 //! No encryption: the club must always be able to open its own data with any
 //! SQLite tool.
 
@@ -7,10 +7,10 @@ use std::sync::{Mutex, MutexGuard};
 
 use rusqlite::{Connection, OptionalExtension};
 
-pub mod audit;
-pub mod catalog;
-pub mod docs;
-pub mod people;
+
+
+
+pub mod shop;
 pub(crate) mod schema;
 
 pub struct Db {
@@ -68,6 +68,7 @@ pub fn meta_set(conn: &Connection, key: &str, value: &str) -> rusqlite::Result<(
 }
 
 /// A JSON value kept in `meta`, or `None` when absent or unreadable.
+#[allow(dead_code)]
 pub fn meta_json<T: serde::de::DeserializeOwned>(conn: &Connection, key: &str) -> rusqlite::Result<Option<T>> {
     Ok(meta_get(conn, key)?.and_then(|text| serde_json::from_str(&text).ok()))
 }
@@ -82,7 +83,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("almacen-db-test-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        dir.join("almacen.db")
+        dir.join("tienda.db")
     }
 
     #[test]

@@ -7,28 +7,15 @@
 
 mod app;
 mod backup;
-mod config;
 mod db;
-mod docpdf;
-mod export;
-mod fmt;
-mod fsbrowse;
 mod i18n;
-mod import;
-mod labels;
 mod logger;
-mod lots;
 mod logo;
-mod mcp;
 mod media;
 mod paths;
-mod pdf;
-mod reports;
 mod seed;
 mod selfupdate;
 mod settings;
-mod stats;
-mod stock;
 mod web;
 mod winutil;
 
@@ -53,15 +40,8 @@ struct Args {
     /// Started by the previous version after an update: wait for it to
     /// leave, and do not open another browser window.
     after_update: bool,
-    /// Make the demo database with this many products and a year of history.
-    seed_demo: Option<usize>,
-    /// Integrity check and stock recount report, then exit.
-    check_db: bool,
-    /// Serve the Model Context Protocol on stdin/stdout (Claude Desktop).
-    mcp: bool,
-    /// Import a product list (CSV or Excel): plan only, or write with `apply`.
-    import_products: Option<String>,
-    apply: bool,
+    /// Make the demo catalogue (in data-demo).
+    seed_demo: bool,
     unknown: Vec<String>,
 }
 
@@ -72,12 +52,7 @@ fn parse_args() -> Args {
         match arg.as_str() {
             "--demo" => args.demo = true,
             "--seed-demo" => {
-                // An optional number of products follows: --seed-demo 120
-                let count = raw.peek().and_then(|next| next.parse::<usize>().ok());
-                if count.is_some() {
-                    raw.next();
-                }
-                args.seed_demo = Some(count.unwrap_or(seed::DEFAULT_PRODUCTS));
+                args.seed_demo = true;
                 args.demo = true;
             }
             "--no-browser" => args.no_browser = true,
@@ -85,10 +60,6 @@ fn parse_args() -> Args {
                 args.after_update = true;
                 args.no_browser = true;
             }
-            "--check-db" => args.check_db = true,
-            "--mcp" => args.mcp = true,
-            "--import-products" => args.import_products = raw.next(),
-            "--apply" => args.apply = true,
             _ => args.unknown.push(arg),
         }
     }
@@ -107,7 +78,7 @@ fn main() {
         winutil::error_box(&format!("{text}\n{err}"));
         std::process::exit(1);
     }
-    logger::init(&paths.logs, if args.mcp { "mcp" } else { "almacen" });
+    logger::init(&paths.logs, "almacen");
     // The first line of every start names the version.
     log::info!(
         "Almacen (Simple Warehouse) {} starting in {}{}",
@@ -125,41 +96,14 @@ fn main() {
         Err(err) => fail("startup.error_settings", &err.to_string(), Some(&dict)),
     };
 
-    if args.mcp {
-        // A thin bridge to the running program: no database of its own.
-        log::info!("MCP server started for port {}", settings.port);
-        mcp::run(settings.port);
-        return;
-    }
-
-    if args.check_db {
-        let text = match check_db(&paths) {
-            Ok(text) => text,
-            Err(err) => format!("ERROR: {err:#}\n"),
-        };
-        let _ = std::fs::write(paths.logs.join("check-db.txt"), text.replace('\n', "\r\n"));
-        log::info!("database check written to logs\\check-db.txt");
-        return;
-    }
-
-    if let Some(count) = args.seed_demo {
-        match seed_demo(&paths, count) {
+    if args.seed_demo {
+        match seed_demo(&paths) {
             Ok(n) => log::info!("demo database made with {n} products: {}", paths.db.display()),
             Err(err) => fail("startup.error_database", &format!("seeding failed: {err:#}"), Some(&dict)),
         }
         return;
     }
 
-    if let Some(file) = args.import_products.as_deref() {
-        let text = match import_products(&paths, file, args.apply) {
-            Ok(text) => text,
-            Err(err) => format!("ERROR: {err:#}\n"),
-        };
-        let name = if args.apply { "import-products-applied.txt" } else { "import-products-plan.txt" };
-        let _ = std::fs::write(paths.logs.join(name), text.replace('\n', "\r\n"));
-        log::info!("product import report written to logs\\{name}");
-        return;
-    }
 
     // The logo is a file the club may replace; create the default one once.
     match logo::ensure_default(&paths.base, &settings.logo_path) {
@@ -254,23 +198,8 @@ fn main() {
     });
 }
 
-/// `--check-db`: open the database, check it and report what it holds.
-fn check_db(paths: &Paths) -> anyhow::Result<String> {
-    let _instance = match winutil::claim_single_instance(&instance_name(paths)) {
-        Instance::First(guard) => guard,
-        Instance::AlreadyRunning => anyhow::bail!("Almacén is running: close it first"),
-    };
-    let db = Db::open(&paths.db)?;
-    let conn = db.lock();
-    let integrity: String = conn.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
-    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    let mut out = format!("Almacen {}\nintegrity: {integrity}\nschema version: {version}\n", env!("CARGO_PKG_VERSION"));
-    out.push_str(&stock::recount_report(&conn, app::today())?);
-    Ok(out)
-}
-
-/// `--seed-demo N`: a fresh demo database (only the demo folder is touched).
-fn seed_demo(paths: &Paths, count: usize) -> anyhow::Result<usize> {
+/// `--seed-demo`: a fresh demo database (only the demo folder is touched).
+fn seed_demo(paths: &Paths) -> anyhow::Result<usize> {
     let _instance = match winutil::claim_single_instance(&instance_name(paths)) {
         Instance::First(guard) => guard,
         Instance::AlreadyRunning => anyhow::bail!("Almacén is running: close it first"),
@@ -279,7 +208,7 @@ fn seed_demo(paths: &Paths, count: usize) -> anyhow::Result<usize> {
     if !paths.data.ends_with("data-demo") {
         anyhow::bail!("not the demo folder: {}", paths.data.display());
     }
-    for name in ["almacen.db", "almacen.db-wal", "almacen.db-shm", "almacen.db-journal"] {
+    for name in ["tienda.db", "tienda.db-wal", "tienda.db-shm", "tienda.db-journal"] {
         let _ = std::fs::remove_file(paths.data.join(name));
     }
     for dir in [&paths.photos, &paths.docs] {
@@ -288,33 +217,9 @@ fn seed_demo(paths: &Paths, count: usize) -> anyhow::Result<usize> {
     }
     let db = Db::open(&paths.db)?;
     let mut conn = db.lock();
-    seed::seed(&mut conn, count.clamp(10, 2000), app::today()).map_err(|e| anyhow::anyhow!("{}", e.message))
+    seed::seed(&mut conn, app::today()).map_err(|e| anyhow::anyhow!("{}", e.message))
 }
 
-/// `--import-products <file> [--apply]`: the plan of a product import, or
-/// the import itself (the program must be closed to write).
-fn import_products(paths: &Paths, file: &str, apply: bool) -> anyhow::Result<String> {
-    let bytes = std::fs::read(file).map_err(|e| anyhow::anyhow!("{file}: {e}"))?;
-    let table = import::read_table(&bytes, file)?;
-    let _instance = if apply {
-        match winutil::claim_single_instance(&instance_name(paths)) {
-            Instance::First(guard) => Some(guard),
-            Instance::AlreadyRunning => anyhow::bail!("Almacén is running: close it before applying the import"),
-        }
-    } else {
-        None
-    };
-    let db = Db::open(&paths.db)?;
-    let mut conn = db.lock();
-    let plan = import::plan(&conn, &table)?;
-    if !apply {
-        return Ok(import::report(&plan, None));
-    }
-    let tx = conn.transaction()?;
-    let number = import::apply(&tx, &plan, app::today(), &app::now_string()).map_err(|e| anyhow::anyhow!("{}", e.message))?;
-    tx.commit()?;
-    Ok(import::report(&plan, Some(&number)))
-}
 
 /// Name of the single-instance mutex: one per installation folder.
 fn instance_name(paths: &Paths) -> String {

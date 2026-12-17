@@ -103,3 +103,16 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 - **Adjustments keep the sale price of the moment on their lines** (`list_price_cents`), so a person's folder shows what they took both at sale price and at cost. Nothing else reads that column for adjustments.
 - **No payment, debt or PIN yet.** Whether staff pay for what they take, and whether each one needs a PIN so nobody records in another's name, are questions for the owner (asked at the gym). The folder already gives the monthly total at sale price for either answer.
 - **People are taken off the list, never deleted**: their records stay in the documents and in their folder; they can be put back.
+
+## The simple catalogue (branch master2, after the owner's sons tried the program)
+
+- **Start again on a new branch, keep the complete program on `main`.** The sons found the program good but asked for two things: a button for what they take themselves (out of stock, not a sale) and a catalogue by pictures. Ross: make the most primitive version, navigated as if buying in a shop; no settings; products, suppliers, price, sell, give away; record everything so documents can come later. The screens and the domain were written anew; the shell (exe, server, local-only guard, photos, daily backups, self-update, installer kit) was kept because it is proven and the club needs it anyway.
+- **Its own database file, `data\tienda.db`.** A computer that already ran the complete version keeps its `almacen.db` untouched, and neither program can open the other's schema by mistake.
+- **Stock is the sum of movements** (`sale`, `own_use`, `count`), never a stored number. Typing the units on a product records the difference as a `count` movement. This is the "fixation" asked for: documents, daily lists and reports can be built later from the same table without changing it.
+- **"Consumo propio" does not name a person.** The sons asked for a button, not a list; the per-person folders of the complete version stay on `main` until asked for.
+- **Undo, not edit.** A sale or an own use of today is undone once from the message that confirms it (a movement with the opposite quantity pointing to the first). Older movements are not undone on screen.
+- **Stock may go below zero.** The shelf is right and the number is wrong: the sale goes through and the units are corrected on the product.
+- **Suppliers are typed in the product form** (with the known names offered); a new name creates the supplier. No supplier screen.
+- **A product without a photo still has a picture**: a colour from its name and an emoji guessed from words of the name (water, drink, shake, protein, bar, creatine, gloves, towel…). The catalogue reads by images from the first minute; real photos replace them.
+- **No sorting options.** Tiles by name, a search on top (Ross: "поиска вверху достаточно").
+- **Today's sales in the top bar** are the only figure: it costs nothing and the owner looks for it first.

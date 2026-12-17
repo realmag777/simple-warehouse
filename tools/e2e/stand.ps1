@@ -1,7 +1,8 @@
 # Development stand: copies the debug build into run\stand\ and starts it on
 # the demo database without a browser window; or stops it.
 #
-#   powershell -ExecutionPolicy Bypass -File tools\e2e\stand.ps1 start [-Seed 120] [-Fresh]
+#   powershell -ExecutionPolicy Bypass -File tools\e2e\stand.ps1 start [-Seed 1] [-Fresh]
+#   (-Seed with any number makes the demo shop first; -Fresh starts empty)
 #   powershell -ExecutionPolicy Bypass -File tools\e2e\stand.ps1 stop
 #
 # Only the stand's own process is stopped (matched by its full path).
@@ -36,7 +37,7 @@ if (-not (Test-Path (Join-Path $stand "settings.json"))) {
 }
 if ($Seed -gt 0) {
     Remove-Item (Join-Path $stand "data-demo") -Recurse -Force -ErrorAction SilentlyContinue
-    $p = Start-Process -FilePath $exe -ArgumentList @("--seed-demo", "$Seed") -WindowStyle Hidden -PassThru -Wait
+    $p = Start-Process -FilePath $exe -ArgumentList @("--seed-demo") -WindowStyle Hidden -PassThru -Wait
     "seeded ($($p.ExitCode))"
 }
 Start-Process -FilePath $exe -ArgumentList @("--demo", "--no-browser") -WindowStyle Hidden | Out-Null

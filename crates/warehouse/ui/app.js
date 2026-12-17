@@ -1,622 +1,299 @@
 'use strict';
 
-/* ======================================================================
- * Almacén interface. Plain JavaScript, no libraries, works offline.
- * This file: helpers, API, modals, top bar, the left list (products,
- * suppliers, documents) and keyboard. Other files register their screens:
- * catalog.js (product and supplier cards), docs.js (receipts, adjustments,
- * documents), sale.js (the counter), stats.js, settings.js.
- * ====================================================================== */
+/* Almacén, simple catalogue. One screen: the products as tiles, like a shop,
+ * a search on top and a green + to add a product. A tile opens the product:
+ * choose how many, then "Vender" or "Consumo propio" (taken by the family or
+ * staff: out of stock without a sale). Every action can be undone from the
+ * message that confirms it. */
 
-const S = {
-  boot: null,
-  dict: {},
-  view: 'products', // which list the left column shows
-  lists: {}, // per view: { items, filter, sort, searchBy, query, cursor }
-  visible: [],
-  overview: null,
-  pane: null, // what the right pane shows: { kind, id, ... }
-  statsOpen: false,
-  modals: [],
-};
-
-// ---------------------------------------------------------------- helpers
+const S = { boot: null, dict: {}, products: [], suppliers: [], today: null, query: '', modal: null };
+const $ = (id) => document.getElementById(id);
 
 function t(key, args) {
-  // Singular form when the count is exactly one ("1 unidad", not "1 unidades").
-  if (args && (String(args.n) === '1' || String(args.units) === '1') && Object.prototype.hasOwnProperty.call(S.dict, key + '_one')) key += '_one';
   let text = Object.prototype.hasOwnProperty.call(S.dict, key) ? S.dict[key] : key;
-  if (args) {
-    for (const name of Object.keys(args)) text = text.split('{' + name + '}').join(String(args[name]));
-  }
+  if (args) for (const [name, value] of Object.entries(args)) text = text.split('{' + name + '}').join(String(value));
   return text;
 }
 
-// Build a DOM element: h('div', {class: 'x', onclick: fn}, child, 'text').
 function h(tag, props, ...children) {
   const el = document.createElement(tag);
-  if (props) {
-    for (const key of Object.keys(props)) {
-      const value = props[key];
-      if (value === null || value === undefined || value === false) continue;
-      if (key === 'class') el.className = value;
-      else if (key === 'text') el.textContent = value;
-      else if (key === 'dataset') Object.assign(el.dataset, value);
-      else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
-      else if (key === 'value') el.value = value;
-      else if (key === 'checked') el.checked = Boolean(value);
-      else el.setAttribute(key, value === true ? '' : value);
-    }
+  for (const [key, value] of Object.entries(props || {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key === 'class') el.className = value;
+    else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
+    else if (key === 'dataset') Object.assign(el.dataset, value);
+    else if (value === true) el.setAttribute(key, '');
+    else el.setAttribute(key, value);
   }
   for (const child of children.flat(Infinity)) {
     if (child === null || child === undefined || child === false) continue;
-    el.append(child.nodeType ? child : document.createTextNode(String(child)));
+    el.append(child instanceof Node ? child : document.createTextNode(String(child)));
   }
   return el;
 }
 
-const $ = (id) => document.getElementById(id);
-
-// Replace the children of an element. Like h(): arrays are flattened and
-// null / undefined / false are skipped.
-function setChildren(el, ...children) {
-  el.replaceChildren(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
-}
-
 let moneyFormat = null;
-let moneyFormatShort = null;
-function money(cents) {
-  return moneyFormat.format((cents || 0) / 100);
-}
-function moneyShort(cents) {
-  return moneyFormatShort.format(Math.round((cents || 0) / 100));
-}
-// "35", "35,5", "35.50" -> cents; empty -> 0; invalid -> null.
+const money = (cents) => moneyFormat.format((cents || 0) / 100);
+const amountText = (cents) => ((cents || 0) / 100).toFixed(2).replace('.', ',');
 function parseMoney(text) {
-  const clean = String(text).trim().replace(/[€\s]/g, '').replace(',', '.');
+  const clean = String(text || '').trim().replace(/\s|€/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
   if (clean === '') return 0;
-  if (!/^-?\d{1,6}(\.\d{0,2})?$/.test(clean)) return null;
-  return Math.round(parseFloat(clean) * 100);
+  if (!/^\d+(\.\d{0,2})?$/.test(clean)) return null;
+  return Math.round(Number(clean) * 100);
 }
-// Cents as typed in a field: "12,5", "12,50" -> "12,50".
-function amountText(cents) {
-  if (cents === null || cents === undefined) return '';
-  return (cents / 100).toFixed(2).replace('.', ',');
-}
-function pct(value) {
-  if (value === null || value === undefined || !isFinite(value)) return '—';
-  return value.toFixed(1).replace('.', ',') + ' %';
-}
-function qtyText(n) {
-  return new Intl.NumberFormat('es-ES').format(n || 0);
-}
-
-function normalize(text) {
-  return String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-}
-
-function formatDate(iso) {
-  if (!iso) return '';
-  const [y, m, d] = iso.slice(0, 10).split('-');
-  return d + '/' + m + '/' + y + (iso.length > 10 ? ' ' + iso.slice(11, 16) : '');
-}
-
-function isoDay(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return y + '-' + m + '-' + d;
-}
-
-function shiftDay(iso, days) {
-  const date = new Date(iso + 'T12:00:00');
-  date.setDate(date.getDate() + days);
-  return isoDay(date);
-}
-
-let toastTimer = null;
-function toast(text, isError) {
-  const el = $('toast');
-  el.textContent = text;
-  el.className = 'toast' + (isError ? ' error' : '');
-  el.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, isError ? 6000 : 2200);
-}
-
-// A green message for a change that went through.
-function toastOk(text) {
-  const el = $('toast');
-  el.textContent = '✓ ' + text;
-  el.className = 'toast ok';
-  el.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 3500);
-}
-
-// -------------------------------------------------------------------- API
+const normalize = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 async function api(method, url, body, raw) {
   const options = { method, headers: {} };
-  if (raw) {
-    options.body = raw;
-    options.headers['Content-Type'] = raw.type || 'application/octet-stream';
-  } else if (body !== undefined) {
-    options.headers['Content-Type'] = 'application/json';
-    options.body = JSON.stringify(body);
-  }
-  let response;
-  try {
-    response = await fetch(url, options);
-  } catch (err) {
-    throw new Error(t('app.connection_lost'));
-  }
-  const data = await response.json().catch(() => ({}));
-  // An error text may be a dictionary key (see ApiError on the server).
-  if (!response.ok) throw new Error(data.error ? t(data.error) : 'HTTP ' + response.status);
+  if (raw) { options.body = raw; options.headers['Content-Type'] = raw.type || 'application/octet-stream'; }
+  else if (body !== undefined) { options.body = JSON.stringify(body); options.headers['Content-Type'] = 'application/json'; }
+  const res = await fetch(url, options);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(t(data.error || 'error.database'));
   return data;
 }
 
-function showError(err) {
-  toast(String((err && err.message) || err), true);
+// ----------------------------------------------------------------- toast
+
+let toastTimer = null;
+function toast(text, { error = false, action = null } = {}) {
+  const el = $('toast');
+  el.className = 'toast' + (error ? ' error' : '');
+  el.replaceChildren(h('span', null, text), action ? h('button', { type: 'button', onclick: () => { hideToast(); action.run(); } }, action.label) : null);
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, action ? 10000 : 3500);
+}
+function hideToast() { $('toast').hidden = true; }
+const showError = (err) => toast(err.message || String(err), { error: true });
+
+// ----------------------------------------------------------------- pictures
+
+// A product without a photo still has a picture: a colour of its own and an
+// emoji guessed from its name, so the catalogue reads by images.
+const EMOJI = [
+  [/agua/, '💧'], [/isoton|energet|bebida|refresco|zumo/, '🥤'], [/batido|leche/, '🥛'], [/whey|protein|proteina|isolate|caseina/, '💪'],
+  [/barrita|chocolate/, '🍫'], [/creatina/, '🧪'], [/pre-entreno|preentreno|cafeina/, '⚡'],
+  [/bcaa|capsula|vitamina|omega/, '💊'], [/shaker|botella|bidon/, '🧴'], [/guante/, '🧤'], [/toalla/, '🧺'],
+  [/candado|taquilla/, '🔒'], [/camiseta|sudadera|top/, '👕'], [/pantalon|malla|short/, '🩳'], [/cinta|muneca|munequera/, '🎗️'],
+  [/calcetin/, '🧦'], [/gorra/, '🧢'], [/comba|cuerda/, '➰'], [/fruta|platano|manzana/, '🍌'],
+];
+function emojiFor(name) {
+  const n = normalize(name);
+  for (const [re, emoji] of EMOJI) if (re.test(n)) return emoji;
+  return '📦';
+}
+function hueFor(text) {
+  let hash = 0;
+  for (const ch of text) hash = (hash * 31 + ch.charCodeAt(0)) % 360;
+  return hash;
+}
+function picture(p, cls) {
+  if (p.photo_version) {
+    return h('div', { class: 'pic ' + (cls || '') }, h('img', { src: '/api/products/' + p.id + '/photo?v=' + p.photo_version, alt: p.name, loading: 'lazy' }));
+  }
+  const hue = hueFor(normalize(p.name).split(' ')[0] || 'x');
+  return h('div', { class: 'pic ' + (cls || ''), style: `background: linear-gradient(160deg, hsl(${hue} 70% 92%), hsl(${(hue + 30) % 360} 65% 80%))` },
+    h('span', { class: 'emoji' }, emojiFor(p.name)));
 }
 
-// Fetch a file the server makes (PDF, CSV) and hand it to the browser as a
-// download. `body` makes it a POST with JSON.
-async function download(url, fileName, body) {
-  const response = await fetch(url, body === undefined ? {} : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+function stockLabel(p) {
+  if (p.stock <= 0) return h('span', { class: 'stock out' }, t('shop.out'));
+  return h('span', { class: 'stock' + (p.stock <= 3 ? ' low' : '') }, t('shop.left', { n: p.stock }));
+}
+
+// ------------------------------------------------------------- catalogue
+
+function visible() {
+  const tokens = normalize(S.query).split(/\s+/).filter(Boolean);
+  if (!tokens.length) return S.products;
+  return S.products.filter((p) => {
+    const text = normalize(p.name + ' ' + p.supplier);
+    return tokens.every((tok) => text.includes(tok));
   });
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    throw new Error(data.error ? t(data.error) : 'HTTP ' + response.status);
-  }
-  const link = h('a', { href: URL.createObjectURL(await response.blob()), download: fileName });
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+
+function renderCatalog() {
+  const list = visible();
+  const box = $('catalog');
+  if (!S.products.length) { box.replaceChildren(h('div', { class: 'empty' }, t('shop.empty'))); return; }
+  if (!list.length) { box.replaceChildren(h('div', { class: 'empty' }, t('shop.none_match', { q: S.query.trim() }))); return; }
+  box.replaceChildren(...list.map((p) => h('button', { class: 'tile', type: 'button', dataset: { id: p.id }, onclick: () => openProduct(p.id) },
+    picture(p),
+    h('div', { class: 'tile-body' },
+      h('div', { class: 'tile-name' }, p.name),
+      h('div', { class: 'tile-foot' }, h('span', { class: 'tile-price' }, money(p.price_cents)), stockLabel(p))))));
+}
+
+function renderToday() {
+  $('todaySales').replaceChildren(S.today ? h('span', null, t('shop.today', { m: '' }), h('b', null, money(S.today.sales_cents))) : '');
+}
+
+async function loadCatalog() {
+  const data = await api('GET', '/api/catalog');
+  S.products = data.products;
+  S.suppliers = data.suppliers;
+  S.today = data.today;
+  renderCatalog();
+  renderToday();
 }
 
 // ----------------------------------------------------------------- modals
 
-function openModal({ title, body, buttons, wide, onClose, cls }) {
-  const back = h('div', { class: 'modal-back' });
-  const close = (result) => {
-    back.remove();
-    S.modals = S.modals.filter((m) => m.back !== back);
-    if (onClose) onClose(result);
+function openModal(content, cls) {
+  closeModal();
+  const back = h('div', { class: 'modal-back', onmousedown: (e) => { if (e.target === back) closeModal(); } },
+    h('div', { class: 'modal ' + (cls || '') }, h('button', { class: 'close', type: 'button', title: '×', onclick: closeModal }, '×'), content));
+  $('modalRoot').replaceChildren(back);
+  S.modal = back;
+  return back;
+}
+function closeModal() {
+  if (!S.modal) return;
+  S.modal = null;
+  $('modalRoot').replaceChildren();
+}
+
+function confirmBox(title, text, yes) {
+  return new Promise((resolve) => {
+    const done = (answer) => { closeModal(); resolve(answer); };
+    openModal(h('div', { class: 'confirm' }, h('h2', null, title), h('p', null, text),
+      h('div', { class: 'form-actions' },
+        h('button', { class: 'btn', type: 'button', onclick: () => done(false) }, t('app.cancel')),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => done(true) }, yes))), 'small');
+  });
+}
+
+// ------------------------------------------------------- product: sell / own use
+
+function openProduct(id) {
+  const p = S.products.find((x) => x.id === id);
+  if (!p) return;
+  let units = 1;
+  const n = h('span', { class: 'n' }, '1');
+  const sell = h('button', { class: 'big sell', type: 'button', onclick: () => act(p, 'sale', units) });
+  const setUnits = (value) => {
+    units = Math.max(1, Math.min(99, value));
+    n.textContent = String(units);
+    sell.textContent = t('card.sell', { m: money(units * p.price_cents) });
   };
-  const foot = (buttons || []).map((b) =>
-    h('button', {
-      class: 'btn' + (b.primary ? ' primary' : '') + (b.danger ? ' danger' : ''),
-      type: 'button',
-      onclick: () => { if (!b.keepOpen) close(b.value); if (b.onclick) b.onclick(close); },
-    }, b.label));
-  const modal = h('div', { class: 'modal' + (wide ? ' wide' : '') + (cls ? ' ' + cls : ''), role: 'dialog', 'aria-modal': 'true' },
-    h('div', { class: 'modal-head' },
-      h('h2', null, title),
-      h('button', { class: 'modal-x', type: 'button', 'aria-label': t('app.close'), onclick: () => close(null) }, '×')),
-    h('div', { class: 'modal-body' }, body),
-    foot.length ? h('div', { class: 'modal-foot' }, foot) : null);
-  back.append(modal);
-  back.addEventListener('mousedown', (e) => { if (e.target === back) close(null); });
-  $('modalRoot').append(back);
-  S.modals.push({ back, close });
-  const focusable = modal.querySelector('.modal-body input, .modal-body select, .modal-body button, .modal-foot .primary, .modal-foot button');
-  if (focusable) focusable.focus();
-  return close;
+  setUnits(1);
+  openModal(h('div', { class: 'card' },
+    picture(p),
+    h('div', { class: 'card-info' },
+      h('h2', { class: 'card-name' }, p.name),
+      h('div', { class: 'card-price' }, money(p.price_cents)),
+      h('div', { class: 'card-meta' },
+        stockLabel(p),
+        p.supplier ? h('span', null, t('card.supplier', { name: p.supplier })) : null),
+      h('div', { class: 'qty' },
+        h('span', { class: 'label' }, t('card.units')),
+        h('button', { type: 'button', onclick: () => setUnits(units - 1) }, '−'),
+        n,
+        h('button', { type: 'button', onclick: () => setUnits(units + 1) }, '+')),
+      sell,
+      h('button', { class: 'big own', type: 'button', onclick: () => act(p, 'own_use', units) }, t('card.own_use')),
+      h('div', { class: 'hint' }, t('card.own_use_hint')),
+      h('button', { class: 'link', type: 'button', onclick: () => openForm(p) }, t('card.edit')))));
+  setTimeout(() => sell.focus(), 0);
 }
 
-function confirmModal(title, text, yesLabel) {
-  return new Promise((resolve) => {
-    openModal({
-      title,
-      body: h('p', null, text),
-      buttons: [
-        { label: t('app.cancel'), value: false },
-        { label: yesLabel || t('app.ok'), value: true, primary: true },
-      ],
-      onClose: (result) => resolve(result === true),
-    });
-  });
-}
-
-// Ask for one line of text (a reason, a name). Resolves with the text or null.
-function promptModal(title, label, initial, required) {
-  return new Promise((resolve) => {
-    const field = h('input', { type: 'text', class: 'grow', value: initial || '' });
-    let done = false;
-    const close = openModal({
-      title,
-      body: h('div', { class: 'kv' }, h('span', { class: 'k' }, label), field),
-      buttons: [
-        { label: t('app.cancel'), value: null },
-        { label: t('app.ok'), primary: true, keepOpen: true, onclick: (closeIt) => submit(closeIt) },
-      ],
-      onClose: () => { if (!done) resolve(null); },
-    });
-    function submit(closeIt) {
-      if (required && !field.value.trim()) { toast(t('error.required'), true); field.focus(); return; }
-      done = true;
-      resolve(field.value.trim());
-      closeIt(true);
-    }
-    field.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(close); });
-    field.focus();
-  });
-}
-
-// ---------------------------------------------------------------- top bar
-
-// Figures of the top bar (filled once sales exist). A figure with a chip
-// opens that list filter.
-function renderFigures() {
-  const f = S.overview && S.overview.figures;
-  const box = $('figures');
-  if (!f) { setChildren(box); return; }
-  const items = [
-    ['top.sales_today', money(f.sales_today_cents), '', null],
-    ['top.sales_month', money(f.sales_month_cents), '', null],
-    ['top.margin_month', money(f.margin_month_cents), f.margin_month_cents < 0 ? 'bad' : '', null],
-    ['top.stock_value', money(f.stock_value_cents), '', null],
-    ['top.low_stock', String(f.low_stock), f.low_stock > 0 ? 'bad' : '', 'low'],
-  ].filter(([label]) => !S.simple || label === 'top.sales_today' || label === 'top.low_stock');
-  setChildren(box, ...items.map(([label, value, cls, chip]) =>
-    h('button', {
-      class: 'figure ' + cls,
-      type: 'button',
-      title: t(label),
-      onclick: () => {
-        if (chip) { showView('products'); setFilter(chip); } else if (window.toggleStats) toggleStats(true);
-      },
-    }, h('span', { class: 'label' }, t(label)), h('span', { class: 'value' }, value))));
-}
-
-// An indicator only shows a state. It becomes a shortcut to its settings
-// section when something needs the operator (`action`).
-function setIndicator(el, color, text, action) {
-  el.className = 'indicator ' + color + (action ? ' action' : '');
-  el.textContent = text;
-  el.title = text;
-}
-
-async function refreshStatus() {
+async function act(p, kind, units) {
   try {
-    const status = await api('GET', '/api/status');
-    const backup = status.backup;
-    if (backup) setIndicator($('backupIndicator'), backup.color, backup.text, backup.color === 'red' || backup.color === 'orange');
-    if (status.update) setIndicator($('updateIndicator'), 'orange', t('update.waiting', { name: status.update }), false);
-    else setIndicator($('updateIndicator'), 'grey', '');
-  } catch (err) {
-    setIndicator($('backupIndicator'), 'red', t('app.connection_lost'));
-  }
+    const moved = await api('POST', '/api/products/' + p.id + '/take', { kind, units });
+    closeModal();
+    await loadCatalog();
+    const text = kind === 'sale'
+      ? t('done.sale', { n: units, name: p.name, m: money(units * p.price_cents) })
+      : t('done.own_use', { n: units, name: p.name });
+    toast(text, { action: { label: t('done.undo'), run: () => undo(moved.id) } });
+  } catch (err) { showError(err); }
 }
 
-// ------------------------------------------------------------- left list
-
-// Each list (products, suppliers, documents) registers what it shows:
-//   load()            -> items (each with a numeric `id`)
-//   searchModes       [['name', key], ...]   what the search box looks in
-//   sorts             [['name', key], ...]
-//   filters           ['all', ...]           chips, with match(item, filter)
-//   match(item, filter, hasQuery)
-//   searchMatch(item, mode, q, tokens)
-//   compare(sort)     -> (a, b) => number
-//   row(item)         -> { dot, name, sub, right }
-//   open(id), create()
-//   newLabel          dictionary key of the main button
-//   onScan(code)      optional: a scanner code typed into the search box
-const VIEWS = {};
-const VIEW_ORDER = ['products', 'suppliers', 'documents'];
-
-function registerView(key, def) {
-  VIEWS[key] = def;
-  S.lists[key] = { items: [], filter: def.defaultFilter || def.filters[0], sort: def.sorts[0][0], searchBy: def.searchModes[0][0], query: '', cursor: -1, filterBeforeSearch: null };
-}
-
-function cur() { return S.lists[S.view]; }
-function view() { return VIEWS[S.view]; }
-
-function renderViewSwitch() {
-  setChildren($('viewSwitch'), ...VIEW_ORDER.filter((key) => VIEWS[key]).map((key) =>
-    h('button', { type: 'button', role: 'tab', class: S.view === key ? 'active' : '', onclick: () => showView(key) }, t('view.' + key))));
-}
-
-// Fill the search, sort and chips controls with the active list's options.
-function renderControls() {
-  const v = view();
-  const l = cur();
-  setChildren($('searchBy'), ...v.searchModes.map(([value, key]) => h('option', { value }, t(key))));
-  $('searchBy').value = l.searchBy;
-  setChildren($('sortBy'), ...v.sorts.map(([value, key]) => h('option', { value }, t(key))));
-  $('sortBy').value = l.sort;
-  $('search').value = l.query;
-  $('search').placeholder = t('search.hint_' + S.view + '_' + l.searchBy);
-  $('newItem').textContent = t(v.newLabel);
-  setChildren($('listExtra'), v.extra ? v.extra() : null);
-}
-
-function showView(key) {
-  if (!VIEWS[key]) return;
-  S.view = key;
-  renderViewSwitch();
-  renderControls();
-  renderChips();
-  renderList(true);
-  if (!S.pane) renderPane();
-}
-
-function computeVisible() {
-  const v = view();
-  const l = cur();
-  const q = l.query.trim();
-  const tokens = normalize(q).split(/\s+/).filter(Boolean);
-  const list = l.items.filter((item) => {
-    if (!v.match(item, l.filter, tokens.length > 0)) return false;
-    if (!tokens.length) return true;
-    return v.searchMatch(item, l.searchBy, q, tokens);
-  });
-  list.sort(v.compare(l.sort));
-  S.visible = list;
-}
-
-// Simple mode shows only the everyday filters of a list.
-function viewFilters(v) {
-  return S.simple && v.simpleFilters ? v.simpleFilters : v.filters;
-}
-
-function renderChips() {
-  const v = view();
-  const l = cur();
-  setChildren($('chips'), ...viewFilters(v).map((f) =>
-    h('button', {
-      class: 'chip' + (l.filter === f ? ' active' : ''),
-      type: 'button',
-      role: 'tab',
-      onclick: () => setFilter(f),
-    }, t('chip.' + S.view + '.' + f), h('span', { class: 'n' }, l.items.filter((item) => v.match(item, f, false)).length))));
-}
-
-// The list draws only the rows in view: rows are cheap, but documents of a
-// year are many thousands.
-const ROW_H = 44; // must match the height of .row in app.css
-const ROW_BUFFER = 10; // rows kept drawn above and below the visible part
-const LIST_PAD = 4; // top padding of .list
-
-function selectedId() {
-  return S.pane && S.pane.view === S.view ? S.pane.id : null;
-}
-
-function listRow(item, index) {
-  const r = view().row(item);
-  return h('div', {
-    class: 'row' + (item.id === selectedId() ? ' selected' : '') + (index === cur().cursor ? ' cursor' : '') + (r.dim ? ' is-baja' : ''),
-    role: 'option',
-    dataset: { id: item.id, index },
-    title: r.title || null,
-  },
-    h('span', { class: 'avatar' + (r.avatarClass ? ' ' + r.avatarClass : '') },
-      r.photo ? h('img', { src: r.photo, alt: '', loading: 'lazy', decoding: 'async' }) : (r.initials || ''),
-      r.dot ? h('span', { class: 'dot ' + r.dot }) : null),
-    h('span', { class: 'who' },
-      h('div', { class: 'name' }, r.name || '—'),
-      h('div', { class: 'sub' }, r.sub || '')),
-    r.right ? h('span', { class: 'right-val' + (r.rightClass ? ' ' + r.rightClass : '') }, r.right) : h('span'));
-}
-
-function drawRows(force) {
-  const list = $('list');
-  const box = list.firstElementChild;
-  if (!box || !box.classList.contains('list-rows')) return;
-  const first = Math.max(0, Math.floor(list.scrollTop / ROW_H) - ROW_BUFFER);
-  const last = Math.min(S.visible.length, Math.ceil((list.scrollTop + list.clientHeight) / ROW_H) + ROW_BUFFER);
-  if (!force && box.dataset.first === String(first) && box.dataset.last === String(last)) return;
-  box.dataset.first = first;
-  box.dataset.last = last;
-  box.style.paddingTop = first * ROW_H + 'px';
-  const rows = [];
-  for (let index = first; index < last; index++) rows.push(listRow(S.visible[index], index));
-  setChildren(box, ...rows);
-}
-
-// `toTop` starts the list from its beginning (new search or filter).
-function renderList(toTop) {
-  computeVisible();
-  const l = cur();
-  const list = $('list');
-  if (l.cursor >= S.visible.length) l.cursor = S.visible.length - 1;
-  if (!S.visible.length) {
-    setChildren(list, h('div', { class: 'list-empty' }, t(l.items.length ? 'list.none_match' : 'list.empty_' + S.view)));
-  } else {
-    let box = list.firstElementChild;
-    if (!box || !box.classList.contains('list-rows')) {
-      box = h('div', { class: 'list-rows' });
-      setChildren(list, box);
-    }
-    // One box as tall as the whole list keeps the scroll bar honest.
-    box.style.height = S.visible.length * ROW_H + 'px';
-    if (toTop) list.scrollTop = 0;
-    drawRows(true);
-  }
-  $('listCount').textContent = t('list.count_' + S.view, { n: S.visible.length });
-}
-
-function setFilter(filter) {
-  const l = cur();
-  l.filter = filter;
-  // A filter chosen by hand stays after the search is cleared.
-  l.filterBeforeSearch = null;
-  l.cursor = -1;
-  renderChips();
-  renderList(true);
-}
-
-function moveCursor(delta) {
-  if (!S.visible.length) return;
-  const l = cur();
-  l.cursor = Math.max(0, Math.min(S.visible.length - 1, l.cursor + delta));
-  const list = $('list');
-  const top = l.cursor * ROW_H;
-  if (top < list.scrollTop) list.scrollTop = top;
-  else if (top + ROW_H + LIST_PAD * 2 > list.scrollTop + list.clientHeight) list.scrollTop = top + ROW_H + LIST_PAD * 2 - list.clientHeight;
-  drawRows(true);
-}
-
-// Reload one list's items (all of them when `key` is empty) and redraw.
-async function reloadList(key) {
-  const keys = key ? [key] : VIEW_ORDER.filter((k) => VIEWS[k]);
-  for (const k of keys) {
-    S.lists[k].items = await VIEWS[k].load();
-  }
-  renderChips();
-  renderList();
-}
-
-// Overview: top bar figures and indicators.
-async function loadOverview() {
+async function undo(movementId) {
   try {
-    S.overview = await api('GET', '/api/overview');
-  } catch (err) {
-    S.overview = null;
-  }
-  renderFigures();
+    await api('POST', '/api/movements/' + movementId + '/undo');
+    await loadCatalog();
+    toast(t('done.undone'));
+  } catch (err) { showError(err); }
 }
 
-// Save the list as it is on screen (filter and search) as a PDF file.
-async function printList() {
-  // Products: the list on screen or the valued stock list by category.
-  if (S.view === 'products') {
-    const choice = await new Promise((resolve) => openModal({
-      title: t('list.print'),
-      body: h('p', null, t('print.choose')),
-      buttons: [
-        { label: t('print.stock_valued'), value: 'stock' },
-        { label: t('print.labels'), value: 'labels' },
-        { label: t('print.this_list'), value: 'list', primary: true },
-      ],
-      onClose: resolve,
-    }));
-    if (!choice) return;
-    if (choice === 'labels') {
-      if (window.printLabels) window.printLabels(S.visible.map((x) => x.id));
-      return;
+// ------------------------------------------------------------- product form
+
+function openForm(p) {
+  const editing = Boolean(p);
+  let photoFile = null;
+  let photoRemoved = false;
+  const name = h('input', { type: 'text', value: editing ? p.name : '', maxlength: '80' });
+  const price = h('input', { type: 'text', inputmode: 'decimal', value: editing ? amountText(p.price_cents) : '', placeholder: '0,00' });
+  const supplier = h('input', { type: 'text', value: editing ? p.supplier : '', list: 'supplierList', placeholder: t('form.supplier_hint') });
+  const stock = h('input', { type: 'number', inputmode: 'numeric', value: editing ? String(p.stock) : '', placeholder: '0' });
+  const photoBox = h('div', { class: 'photo-box' });
+  const preview = () => ({ id: editing ? p.id : 0, name: name.value || '?', photo_version: editing && !photoRemoved ? p.photo_version : 0 });
+  const drawPhoto = () => {
+    let pic;
+    if (photoFile) {
+      pic = h('div', { class: 'pic' }, h('img', { src: URL.createObjectURL(photoFile), alt: '' }));
+    } else {
+      const look = preview();
+      pic = picture(look);
+      if (!look.photo_version) pic.classList.add('none');
     }
-    if (choice === 'stock') {
-      try { await download('/api/print/stock.pdf', 'inventario-' + S.boot.today + '.pdf'); } catch (err) { showError(err); }
-      return;
-    }
-  }
-  if (!S.visible.length) { toast(t('list.none_match'), true); return; }
-  const l = cur();
-  const query = l.query.trim();
-  const title = t('view.' + S.view) + ' · ' + t('chip.' + S.view + '.' + l.filter) + (query ? ' · «' + query + '»' : '');
-  const button = $('printList');
-  button.disabled = true;
-  try {
-    await download('/api/print/list.pdf', S.view + '-' + S.boot.today + '.pdf', { view: S.view, title, ids: S.visible.map((x) => x.id) });
-  } catch (err) {
-    showError(err);
-  }
-  button.disabled = false;
-}
+    pic.addEventListener('click', pickPhoto);
+    const hasPhoto = photoFile || (editing && p.photo_version && !photoRemoved);
+    photoBox.replaceChildren(pic, h('div', { class: 'photo-btns' },
+      h('button', { class: 'link', type: 'button', onclick: pickPhoto }, t(hasPhoto ? 'form.photo_change' : 'form.photo_pick')),
+      hasPhoto ? h('button', { class: 'link', type: 'button', onclick: () => { photoFile = null; photoRemoved = true; drawPhoto(); } }, t('form.photo_remove')) : null));
+  };
+  const pickPhoto = () => {
+    const input = $('photoFile');
+    input.value = '';
+    input.onchange = () => { if (input.files[0]) { photoFile = input.files[0]; photoRemoved = false; drawPhoto(); } };
+    input.click();
+  };
+  name.addEventListener('input', () => { if (!photoFile) drawPhoto(); });
+  drawPhoto();
 
-// ------------------------------------------------------------- right pane
-
-// Screens of the right pane register here: PANES[kind] = { render(pane, el),
-// leave() -> Promise<bool> (false keeps the operator on the screen) }.
-const PANES = {};
-
-function registerPane(kind, def) {
-  PANES[kind] = def;
-}
-
-// Show a screen in the right pane. A screen with unsaved work may refuse to
-// be left (it asks first).
-async function showPane(pane) {
-  if (S.pane && PANES[S.pane.kind] && PANES[S.pane.kind].leave) {
-    const ok = await PANES[S.pane.kind].leave(S.pane);
-    if (!ok) return false;
-  }
-  if (S.statsOpen && window.toggleStats) toggleStats(false, true);
-  S.pane = pane;
-  renderPane();
-  drawRows(true);
-  return true;
-}
-
-function renderPane() {
-  const el = $('cardPane');
-  if (!S.pane || !PANES[S.pane.kind]) {
-    renderHome(el);
-    return;
-  }
-  Promise.resolve(PANES[S.pane.kind].render(S.pane, el)).catch(showError);
-}
-
-// The start screen: what is done every day, as big buttons.
-function renderHome(el) {
-  const tile = (cls, letter, label, hint, onclick) => h('button', { class: 'home-tile ' + cls, type: 'button', onclick },
-    h('span', { class: 'avatar doc big ' + cls }, letter),
-    h('span', { class: 'home-text' }, h('span', { class: 'home-label' }, t(label)), h('span', { class: 'home-hint' }, t(hint))));
-  const small = (label, onclick) => h('button', { class: 'btn home-small', type: 'button', onclick }, t(label));
-  const create = (key) => () => { showView(key); view().create(); };
-  setChildren(el, h('div', { class: 'home' },
-    h('div', { class: 'home-tiles' },
-      tile('sale', 'V', 'home.sell', 'home.sell_hint', () => window.openSale && openSale()),
-      tile('receipt', 'E', 'home.receive', 'home.receive_hint', () => window.openEditor && openEditor('receipt')),
-      tile('staff', '☺', 'home.staff', 'home.staff_hint', () => window.openStaff && openStaff())),
-    h('div', { class: 'home-row' },
-      small('home.find', () => { showView('products'); $('search').focus(); }),
-      small('home.new_product', create('products')),
-      small('home.new_supplier', create('suppliers')))));
-}
-
-// --------------------------------------------------------------- keyboard
-
-function isTyping(target) {
-  return target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable);
-}
-
-// Global keys; screens can add their own with KEYS[key] = fn.
-const KEYS = {};
-
-function onGlobalKey(event) {
-  if (event.key === 'Escape') {
-    if (S.modals.length) { S.modals[S.modals.length - 1].close(null); return; }
-    if (document.activeElement === $('search')) { $('search').blur(); $('list').focus(); }
-    return;
-  }
-  if (S.modals.length) return;
-  if (KEYS[event.key]) {
-    event.preventDefault();
-    KEYS[event.key](event);
-    return;
-  }
-  if (event.key === '/' && !isTyping(event.target)) {
-    event.preventDefault();
-    $('search').focus();
-    $('search').select();
-  }
-}
-
-function onListKey(event) {
-  if (event.key === 'ArrowDown') { event.preventDefault(); moveCursor(1); }
-  else if (event.key === 'ArrowUp') { event.preventDefault(); moveCursor(-1); }
-  else if (event.key === 'PageDown') { event.preventDefault(); moveCursor(10); }
-  else if (event.key === 'PageUp') { event.preventDefault(); moveCursor(-10); }
-  else if (event.key === 'Enter') {
-    event.preventDefault();
-    // A barcode scanner types digits and Enter into the search box.
-    const v = view();
-    const l = cur();
-    if (event.target === $('search') && v.onScan && /^\d{6,14}$/.test(l.query.trim())) {
-      v.onScan(l.query.trim());
-      return;
-    }
-    const target = S.visible[l.cursor >= 0 ? l.cursor : 0];
-    if (target) v.open(target.id);
-  }
+  const save = async () => {
+    const cents = parseMoney(price.value);
+    price.classList.toggle('invalid', cents === null);
+    name.classList.toggle('invalid', !name.value.trim());
+    if (cents === null || !name.value.trim()) return;
+    const body = { name: name.value, price_cents: cents, supplier: supplier.value, stock: stock.value === '' ? (editing ? null : 0) : Math.round(Number(stock.value)) };
+    try {
+      const res = editing ? await api('PUT', '/api/products/' + p.id, body) : await api('POST', '/api/products', body);
+      const id = res.product.id;
+      if (photoFile) await api('POST', '/api/products/' + id + '/photo', undefined, photoFile);
+      else if (photoRemoved) await api('DELETE', '/api/products/' + id + '/photo');
+      closeModal();
+      await loadCatalog();
+      toast(t('form.saved'));
+    } catch (err) { showError(err); }
+  };
+  const remove = async () => {
+    if (!(await confirmBox(t('form.remove'), t('form.remove_text', { name: p.name }), t('form.remove')))) { openForm(p); return; }
+    try {
+      await api('DELETE', '/api/products/' + p.id);
+      await loadCatalog();
+      toast(t('form.removed'));
+    } catch (err) { showError(err); }
+  };
+  const field = (label, input) => h('label', { class: 'field' }, t(label), input);
+  const form = h('form', { class: 'form', onsubmit: (e) => { e.preventDefault(); save(); } },
+    h('h2', null, t(editing ? 'form.edit_title' : 'form.new_title')),
+    photoBox,
+    h('div', { class: 'fields' },
+      field('form.name', name),
+      field('form.price', price),
+      field('form.supplier', supplier),
+      h('datalist', { id: 'supplierList' }, S.suppliers.map((s) => h('option', { value: s }))),
+      field('form.stock', stock)),
+    h('div', { class: 'form-actions' },
+      editing ? h('button', { class: 'btn danger', type: 'button', onclick: remove }, t('form.remove')) : null,
+      h('button', { class: 'btn', type: 'button', onclick: closeModal }, t('app.cancel')),
+      h('button', { class: 'btn primary', type: 'submit' }, t('form.save'))));
+  openModal(form);
+  setTimeout(() => name.focus(), 0);
 }
 
 // ------------------------------------------------------------------ start
@@ -624,94 +301,30 @@ function onListKey(event) {
 async function start() {
   S.boot = await api('GET', '/api/bootstrap');
   S.dict = S.boot.dict || {};
-  S.simple = Boolean(S.boot.simple);
-  document.body.classList.toggle('simple', S.simple);
   document.documentElement.lang = S.boot.language || 'es';
   moneyFormat = new Intl.NumberFormat('es-ES', { style: 'currency', currency: S.boot.currency || 'EUR', useGrouping: 'always' });
-  moneyFormatShort = new Intl.NumberFormat('es-ES', { style: 'currency', currency: S.boot.currency || 'EUR', maximumFractionDigits: 0, useGrouping: 'always' });
-
+  document.title = t('app.title') + ' · ' + S.boot.club_name;
   $('clubName').textContent = S.boot.club_name;
-  // The window's title bar shows the program, the club and the version.
-  document.title = t('app.title') + ' · ' + S.boot.club_name + ' ' + S.boot.version;
   $('demoBadge').hidden = !S.boot.demo;
   $('demoBadge').textContent = t('app.demo');
-  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
-  $('settingsBtn').title = t('top.settings');
-  $('settingsBtn').setAttribute('aria-label', t('top.settings'));
-  $('printList').title = t('list.print');
-  $('printList').setAttribute('aria-label', t('list.print'));
-
-  $('searchBy').addEventListener('change', (e) => {
-    const l = cur();
-    l.searchBy = e.target.value;
-    $('search').placeholder = t('search.hint_' + S.view + '_' + l.searchBy);
-    l.cursor = l.query ? 0 : -1;
-    renderList(true);
-    $('search').focus();
+  $('search').placeholder = t('shop.search');
+  $('addBtn').title = t('shop.add');
+  $('addBtn').setAttribute('aria-label', t('shop.add'));
+  $('addBtn').addEventListener('click', () => openForm(null));
+  $('search').addEventListener('input', (e) => { S.query = e.target.value; renderCatalog(); });
+  $('search').addEventListener('keydown', (e) => {
+    // Enter on a search with one product opens it.
+    if (e.key === 'Enter') { const list = visible(); if (list.length === 1) openProduct(list[0].id); }
   });
-  $('sortBy').addEventListener('change', (e) => {
-    cur().sort = e.target.value;
-    renderList(true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { if (S.modal) closeModal(); else if (S.query) { S.query = ''; $('search').value = ''; renderCatalog(); } }
+    else if (e.key === '/' && !S.modal && document.activeElement !== $('search')) { e.preventDefault(); $('search').focus(); }
   });
-  $('search').addEventListener('input', (e) => {
-    const l = cur();
-    const was = l.query.trim();
-    l.query = e.target.value;
-    const now = l.query.trim();
-    // Searching looks through everything, as if "Todos" had been clicked:
-    // an item hidden by the filter in use is still found. Clearing the
-    // search brings the filter back.
-    const all = view().searchFilter || view().filters[0];
-    if (now && !was && l.filter !== all) {
-      l.filterBeforeSearch = l.filter;
-      l.filter = all;
-      renderChips();
-    } else if (!now && was && l.filterBeforeSearch) {
-      l.filter = l.filterBeforeSearch;
-      l.filterBeforeSearch = null;
-      renderChips();
-    }
-    l.cursor = l.query ? 0 : -1;
-    renderList(true);
-  });
-  $('list').addEventListener('scroll', () => drawRows());
-  window.addEventListener('resize', () => drawRows());
-  $('search').addEventListener('keydown', onListKey);
-  $('list').addEventListener('keydown', onListKey);
-  $('list').addEventListener('click', (e) => {
-    const row = e.target.closest('.row');
-    if (!row) return;
-    cur().cursor = Number(row.dataset.index);
-    view().open(Number(row.dataset.id));
-  });
-  $('newItem').addEventListener('click', () => view().create());
-  $('printList').addEventListener('click', printList);
-  $('settingsBtn').addEventListener('click', () => openSettings());
-  $('backupIndicator').addEventListener('click', (e) => { if (e.currentTarget.classList.contains('action')) openSettings('backup'); });
-  document.addEventListener('keydown', onGlobalKey);
-  window.addEventListener('beforeunload', (e) => {
-    if (S.pane && PANES[S.pane.kind] && PANES[S.pane.kind].dirty && PANES[S.pane.kind].dirty(S.pane)) { e.preventDefault(); e.returnValue = ''; }
-  });
-
-  // Screens registered by the other scripts hook in here.
-  for (const hook of STARTUP) await hook();
-
-  renderViewSwitch();
-  renderControls();
-  await reloadList();
-  await loadOverview();
-  renderPane();
-  refreshStatus();
-
-  // Figures and indicators change on their own (a backup, an update): refresh quietly.
-  setInterval(() => { loadOverview(); refreshStatus(); }, 60000);
+  await loadCatalog();
+  // Today's sales change on other days too: refresh quietly.
+  setInterval(() => { if (!S.modal) loadCatalog().catch(() => {}); }, 60000);
 }
 
-// Functions the other scripts add to run once the dictionary is loaded.
-const STARTUP = [];
-
 window.addEventListener('DOMContentLoaded', () => {
-  start().catch((err) => {
-    document.getElementById('cardPane').textContent = String(err.message || err);
-  });
+  start().catch((err) => { $('catalog').textContent = String(err.message || err); });
 });

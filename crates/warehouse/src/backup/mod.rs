@@ -8,6 +8,10 @@
 //! Ajustes (a USB disk, a synced folder). One a day, at the hour of Ajustes
 //! or as soon after it as the computer is on; never only at midnight.
 
+// Restore and the backup status are kept for support: the simple catalogue
+// has no screen for them yet (they were in Ajustes of the complete version).
+#![allow(dead_code)]
+
 pub mod rotation;
 
 use std::fs::{self, File};
@@ -30,7 +34,7 @@ use crate::db::{self, Db};
 use crate::media;
 use crate::paths::Paths;
 
-const DB_ENTRY: &str = "almacen.db";
+const DB_ENTRY: &str = "tienda.db";
 const JSON_ENTRY: &str = "almacen.json";
 /// A backup older than this turns the indicator red.
 const STALE_AFTER_DAYS: i64 = 2;
@@ -235,6 +239,7 @@ fn zip_error(err: zip::result::ZipError) -> RestoreError {
 #[derive(Debug, Serialize)]
 pub struct RestoreSummary {
     pub products: i64,
+    /// Movements of stock (sales, own use, counts).
     pub documents: i64,
     pub files: usize,
     /// Copy of the database as it was right before the restore.
@@ -253,7 +258,7 @@ pub fn restore_archive(db: &Db, paths: &Paths, password: &str, zip_path: &Path, 
     let incoming = work.join("incoming.db");
     {
         let mut entry = archive.by_name_decrypt(DB_ENTRY, password.as_bytes()).map_err(|e| match e {
-            zip::result::ZipError::FileNotFound => RestoreError::NotOurs("no almacen.db in the archive".into()),
+            zip::result::ZipError::FileNotFound => RestoreError::NotOurs("no tienda.db in the archive".into()),
             other => zip_error(other),
         })?;
         let mut out = File::create(&incoming)?;
@@ -325,7 +330,7 @@ pub fn restore_archive(db: &Db, paths: &Paths, password: &str, zip_path: &Path, 
     }
     let conn = db.lock();
     let products: i64 = conn.query_row("SELECT count(*) FROM products", [], |row| row.get(0))?;
-    let documents: i64 = conn.query_row("SELECT count(*) FROM documents", [], |row| row.get(0))?;
+    let documents: i64 = conn.query_row("SELECT count(*) FROM movements", [], |row| row.get(0))?;
     Ok(RestoreSummary {
         products,
         documents,
@@ -675,9 +680,10 @@ mod tests {
         let (paths, db) = stand(&temp);
         {
             let conn = db.lock();
-            crate::db::catalog::product_create(
+            crate::db::shop::create(
                 &conn,
-                &crate::db::catalog::ProductInput { name: "Whey".into(), active: true, ..Default::default() },
+                &crate::db::shop::ProductInput { name: "Whey".into(), ..Default::default() },
+                chrono::NaiveDate::from_ymd_opt(2026, 12, 15).unwrap(),
                 "2026-12-15T10:00:00",
             )
             .unwrap();

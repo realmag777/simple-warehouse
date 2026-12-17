@@ -2,6 +2,16 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## shop-v0.1 (branch master2): the simple catalogue
+
+- One screen: products as tiles with picture, name, price and units left; a search on top; a green + adds a product (photo, name, price, supplier, units).
+- A product opens with a quantity and two big buttons, Vender and Consumo propio (out of stock without a sale); the confirmation offers Deshacer.
+- Today's sales in the top bar.
+- New database `data\tienda.db`: suppliers, products, movements (sale, own use, count); stock is the sum of movements.
+- Demo shop (`--seed-demo`): 26 products, four suppliers, a morning of sales.
+- Kept from the complete version: single exe, local-only server, photos, daily backup, self-update, installer kit. Removed here (still on `main`): receipts, documents, lots, orders, counts, statistics, exports, import, labels, member lookup, MCP, Personal, settings.
+- Screen check `tools/e2e/shop.mjs`.
+
 ## v0.8-simple (stage 8, after the first look at the gym)
 
 - Simple mode, on by default (Ajustes, General): a start screen with three big buttons (Vender, Recibir mercancía, Personal), two figures on the top bar, fewer filters, no lot code, line discount, total discount or customer on the everyday screens; switching it off shows everything.

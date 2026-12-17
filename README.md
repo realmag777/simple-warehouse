@@ -1,23 +1,20 @@
 # Simple Warehouse (Almacén)
 
-A small stock program for the counter of a gym that sells supplements and accessories: products, suppliers, goods in, sales, stock counts, orders to suppliers, margins and stock value.
+The shop of a gym as one screen: every product a tile with its picture, price and units left, like an online shop. A search on top, a green + to add a product. A tile opens the product with two big buttons: **Vender** (a sale) and **Consumo propio** (taken by the family or staff: out of stock without being a sale). Every sale and every own use is recorded, and the last one can be undone.
 
-- One Windows executable, `almacen.exe`. No installer, no services, nothing to configure.
+- One Windows executable, `almacen.exe`. No settings screen, nothing to configure.
 - The interface opens in Chrome or the new Edge as an app window, served from `127.0.0.1:8787`.
-- Data in a plain SQLite file next to the exe (`data\almacen.db`); it opens with any SQLite tool.
-- Interface in Spanish, with English.
-- Money in euro. Prices are final prices: the program does no tax accounting.
+- Data in a plain SQLite file next to the exe (`data\tienda.db`); it opens with any SQLite tool. Daily backup zip in `copias\`.
+- Interface in Spanish, with English. Money in euro.
 
-It is built the same way as the gym's members program and shares its look, so the two feel like siblings on the same computer.
-
-It opens in a simple mode: a start screen with three big buttons (sell, receive goods, what the staff take) and only the everyday fields. Ajustes, General switches to the complete mode with orders, statistics, lots, discounts and every filter.
+This is branch `master2`, the simple catalogue the club asked for after trying the complete stock program. The complete program (receipts, documents, lots, orders, counts, statistics) is on branch `main`, tag `v0.8-simple`.
 
 ## Quick start (development)
 
 ```powershell
 cargo build
 copy settings.example.json target\debug\settings.json
-target\debug\almacen.exe --seed-demo 120
+target\debug\almacen.exe --seed-demo
 target\debug\almacen.exe --demo
 ```
 

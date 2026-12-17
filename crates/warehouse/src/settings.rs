@@ -152,6 +152,7 @@ impl Settings {
 /// as it is (fields this version does not know included). `changes` maps a
 /// path such as `"port"` or `"backup.dirs"` to its new value. A missing or
 /// unreadable file is written from `whole` with the changes applied.
+#[allow(dead_code)] // no settings screen in the simple catalogue
 pub fn save_fields(path: &Path, whole: &Settings, changes: &[(&str, Value)]) -> std::io::Result<()> {
     let current = fs::read(path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).unwrap_or_default();
     let base = match serde_json::from_str::<Map<String, Value>>(current.trim_start_matches('\u{feff}')) {
@@ -168,6 +169,7 @@ pub fn save_fields(path: &Path, whole: &Settings, changes: &[(&str, Value)]) -> 
     fs::rename(&tmp, path)
 }
 
+#[allow(dead_code)]
 fn patch(mut root: Map<String, Value>, changes: &[(&str, Value)]) -> String {
     for (field, value) in changes {
         let mut parts: Vec<&str> = field.split('.').collect();

@@ -4,7 +4,7 @@
 //! ```text
 //! almacen.exe
 //! settings.json
-//! data\almacen.db          (data-demo\ with --demo)
+//! data\tienda.db          (data-demo\ with --demo)
 //! fotos\                   product photos      (data-demo\fotos with --demo)
 //! documentos\              PDFs by kind/year   (data-demo\documentos with --demo)
 //! copias\                  local backups       (data-demo\copias with --demo)
@@ -51,7 +51,7 @@ impl Paths {
         };
         Paths {
             settings: base.join("settings.json"),
-            db: data.join("almacen.db"),
+            db: data.join("tienda.db"),
             data,
             photos,
             docs,
@@ -77,8 +77,8 @@ mod tests {
     fn demo_data_lives_apart_from_real_data() {
         let real = Paths::from_base(PathBuf::from("C:\\Almacen"), false);
         let demo = Paths::from_base(PathBuf::from("C:\\Almacen"), true);
-        assert_eq!(real.db, PathBuf::from("C:\\Almacen\\data\\almacen.db"));
-        assert_eq!(demo.db, PathBuf::from("C:\\Almacen\\data-demo\\almacen.db"));
+        assert_eq!(real.db, PathBuf::from("C:\\Almacen\\data\\tienda.db"));
+        assert_eq!(demo.db, PathBuf::from("C:\\Almacen\\data-demo\\tienda.db"));
         assert_eq!(real.photos, PathBuf::from("C:\\Almacen\\fotos"));
         assert!(demo.photos.starts_with(&demo.data));
         assert!(demo.docs.starts_with(&demo.data));

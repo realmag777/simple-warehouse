@@ -27,10 +27,8 @@ The static C runtime (`.cargo/config.toml`) lets the exe start on a clean Window
 ## Screen checks
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\e2e\stand.ps1 start -Fresh      # empty demo database
-node tools\e2e\stage1.mjs                                                         # stages 0 to 5 start empty
-powershell -ExecutionPolicy Bypass -File tools\e2e\stand.ps1 start -Seed 120      # the seeded demo
-node tools\e2e\stage6.mjs                                                         # 7 and 8 too, each on a new seeded demo
+powershell -ExecutionPolicy Bypass -File tools\e2e\stand.ps1 start -Seed 1        # the demo shop
+node tools\e2e\shop.mjs                                                           # the catalogue screen check
 powershell -ExecutionPolicy Bypass -File tools\e2e\stand.ps1 stop
 powershell -ExecutionPolicy Bypass -File tools\e2e\update-test.ps1               # self-update of a release build
 ```
@@ -55,13 +53,10 @@ From 1.0.0 on, every build sent to the club raises the last number of the versio
 | (none) | start and open the interface |
 | `--no-browser` | start without opening a window (tests, service use) |
 | `--demo` | use `data-demo\` instead of `data\` (badge "DEMO" in the top bar) |
-| `--seed-demo [N]` | make `data-demo\` anew with N fictional products (default 120) and a year of history, then exit |
-| `--import-products <file> [--apply]` | plan of a product import from CSV or Excel (`logs\import-products-plan.txt`); with `--apply` (program closed) writes it (`logs\import-products-applied.txt`) |
-| `--check-db` | integrity check and stock recount (products below zero, average costs against a replay, lots against stock), written to `logs\check-db.txt` |
-| `--mcp` | MCP server on stdin/stdout for Claude Desktop (needs the program running and `mcp.enabled`) |
+| `--seed-demo` | make `data-demo\` anew with the demo shop (26 fictional products, a morning of sales), then exit |
 | `--after-update` | internal, used by the self-update |
 
-Environment: `ALMACEN_NO_OPEN=1` keeps the program from opening PDFs with their program (automatic tests); development builds never open them.
+The complete version (branch `main`) also had `--import-products`, `--check-db` and `--mcp`; the simple catalogue does not.
 
 ## Startup error codes
 

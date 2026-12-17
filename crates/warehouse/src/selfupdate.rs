@@ -93,7 +93,7 @@ fn apply(app: &crate::app::App, dropped: &Path) -> anyhow::Result<()> {
     let keep = base.join("antes-de-actualizar").join(&stamp);
     fs::create_dir_all(&keep)?;
     fs::copy(&current, keep.join(EXE)).context("keep the old exe")?;
-    crate::backup::snapshot_db(&app.db, &keep.join("almacen.db")).context("keep a copy of the database")?;
+    crate::backup::snapshot_db(&app.db, &keep.join("tienda.db")).context("keep a copy of the database")?;
     // No database write may be half-way while the exe changes.
     let conn = app.db.lock();
     let old = current.with_file_name(OLD_EXE);

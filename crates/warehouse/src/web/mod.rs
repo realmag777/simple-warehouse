@@ -82,28 +82,7 @@ pub async fn blocking<T: Send + 'static>(work: impl FnOnce() -> ApiResult<T> + S
     tokio::task::spawn_blocking(work).await.map_err(|e| ApiError::internal(e.to_string()))?
 }
 
-mod backup_api;
-mod catalog_api;
-mod extras_api;
-mod people_api;
-pub mod docs_api;
-mod print_api;
-mod reports_api;
-mod settings_api;
-
-/// A PDF answer the browser saves under `name`.
-pub fn pdf_response(bytes: Vec<u8>, name: &str) -> Response {
-    let mut response = Response::new(Body::from(bytes));
-    let headers = response.headers_mut();
-    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/pdf"));
-    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    // The interface names the file itself; this name is only a fallback.
-    let ascii: String = name.chars().filter(|c| c.is_ascii_alphanumeric() || "-_. ".contains(*c)).collect();
-    if let Ok(value) = HeaderValue::from_str(&format!("attachment; filename=\"{ascii}\"")) {
-        headers.insert(header::CONTENT_DISPOSITION, value);
-    }
-    response
-}
+mod shop_api;
 
 pub fn router(state: AppState) -> Router {
     Router::new()
@@ -111,14 +90,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/status", get(status))
         .route("/api/language", put(language_put))
         .route("/logo", get(logo))
-        .merge(settings_api::routes())
-        .merge(catalog_api::routes())
-        .merge(print_api::routes())
-        .merge(docs_api::routes())
-        .merge(reports_api::routes())
-        .merge(backup_api::routes())
-        .merge(extras_api::routes())
-        .merge(people_api::routes())
+        .merge(shop_api::routes())
         .fallback(static_file)
         .layer(middleware::from_fn_with_state(state.clone(), local_only))
         .with_state(state)
@@ -204,7 +176,6 @@ async fn bootstrap(State(state): State<AppState>) -> ApiResult<Json<Value>> {
         "language": state.dict.language(),
         "languages": state.dict.languages(),
         "dict": state.dict.as_json(),
-        "simple": crate::config::interface(&state.db.lock())?.simple,
     })))
 }
 

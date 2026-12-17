@@ -2,6 +2,10 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## shop-v0.2 (branch master2)
+
+- The demo shop has product photos: 28 pictures made with ChatGPT for the demo (no brands, no text), embedded in the exe and saved by `--seed-demo`; two more demo products (protein balls, skipping rope).
+
 ## shop-v0.1 (branch master2): the simple catalogue
 
 - One screen: products as tiles with picture, name, price and units left; a search on top; a green + adds a product (photo, name, price, supplier, units).

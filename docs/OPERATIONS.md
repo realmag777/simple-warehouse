@@ -32,7 +32,7 @@ If the members program already has a shared folder for its own updates, use the 
 
 ## Demo
 
-`almacen.exe --seed-demo` makes `data-demo\` with a fictional shop of 26 products and a morning of sales; `almacen.exe --demo` opens it with the badge "DEMO". The demo never registers itself to start with Windows and is not backed up automatically.
+`almacen.exe --seed-demo` makes `data-demo\` with a fictional shop of 28 products with photos and a morning of sales; `almacen.exe --demo` opens it with the badge "DEMO". The demo never registers itself to start with Windows and is not backed up automatically.
 
 ## Logs
 

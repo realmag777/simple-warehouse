@@ -53,7 +53,7 @@ From 1.0.0 on, every build sent to the club raises the last number of the versio
 | (none) | start and open the interface |
 | `--no-browser` | start without opening a window (tests, service use) |
 | `--demo` | use `data-demo\` instead of `data\` (badge "DEMO" in the top bar) |
-| `--seed-demo` | make `data-demo\` anew with the demo shop (26 fictional products, a morning of sales), then exit |
+| `--seed-demo` | make `data-demo\` anew with the demo shop (28 fictional products with photos, a morning of sales), then exit |
 | `--after-update` | internal, used by the self-update |
 
 The complete version (branch `main`) also had `--import-products`, `--check-db` and `--mcp`; the simple catalogue does not.

@@ -27,8 +27,10 @@ try {
   await page.waitFor('document.querySelectorAll(".tile").length > 5');
 
   await c.step('the catalogue: tiles with a picture, price and stock', async () => {
-    c.ok(await page.eval('document.querySelectorAll(".tile").length') === 26, 'all demo products');
+    c.ok(await page.eval('document.querySelectorAll(".tile").length') === 28, 'all 28 demo products');
     c.ok(await page.eval('Array.from(document.querySelectorAll(".tile .pic")).every((p) => p.offsetHeight > 150)'), 'square pictures');
+    await page.waitFor('Array.from(document.querySelectorAll(".tile img")).length === 28 && Array.from(document.querySelectorAll(".tile img")).every((i) => i.complete && i.naturalWidth > 0)', 15000);
+    c.ok(true, 'every demo product shows its photo');
     c.ok(await page.eval(`${tile('Creatina monohidrato 500 g')}.querySelector('.stock').textContent`) === 'Agotado', 'out of stock shown');
     c.ok(nb(await page.eval('document.querySelector("#todaySales").textContent')).startsWith('Hoy '), 'today\'s sales on top');
     c.ok(await page.eval('Boolean(document.querySelector("#addBtn")) && document.querySelector("#addBtn").offsetParent !== null'), 'green + on top');
@@ -45,7 +47,7 @@ try {
     c.ok((await page.eval('document.querySelector(".card-name").textContent')) === 'Whey isolate fresa 1 kg', 'card opened');
     await page.key('Escape');
     await page.key('Escape');
-    c.ok(await page.eval('document.querySelectorAll(".tile").length') === 26, 'Escape clears the search');
+    c.ok(await page.eval('document.querySelectorAll(".tile").length') === 28, 'Escape clears the search');
   });
 
   await c.step('sell two waters, then undo', async () => {
@@ -115,7 +117,7 @@ try {
     await page.waitFor('document.querySelector(".confirm")');
     await page.click('.confirm .btn.primary');
     await page.waitFor(`!${tile('Proteína vegana 1 kg')}`);
-    c.ok(await page.eval('document.querySelectorAll(".tile").length') === 26, 'back to 26');
+    c.ok(await page.eval('document.querySelectorAll(".tile").length') === 28, 'back to 28');
   });
 
   await c.step('a wrong price is refused on the form', async () => {

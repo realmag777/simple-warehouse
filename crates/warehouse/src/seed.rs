@@ -2,11 +2,20 @@
 //! suppliers and products; a few sales and own uses today, so the screens
 //! show something. Everything goes through the same functions as the screens.
 
+use std::path::Path;
+
 use chrono::NaiveDate;
 use rusqlite::Connection;
+use rust_embed::RustEmbed;
 
 use crate::db::shop::{self, ProductInput};
 use crate::web::ApiError;
+
+/// Photos of the demo products (made with ChatGPT for the demo, no real
+/// brands): `demo/NN.jpg` belongs to the NN-th product of the list below.
+#[derive(RustEmbed)]
+#[folder = "demo/"]
+struct DemoPhotos;
 
 /// (name, price in cents, supplier, stock)
 const PRODUCTS: &[(&str, i64, &str, i64)] = &[
@@ -36,16 +45,24 @@ const PRODUCTS: &[(&str, i64, &str, i64)] = &[
     ("Camiseta técnica talla M", 1990, "Deportes Mediterráneo", 8),
     ("Camiseta técnica talla L", 1990, "Deportes Mediterráneo", 6),
     ("Cinta para muñecas", 590, "Deportes Mediterráneo", 9),
+    ("Bolitas proteicas cacao", 320, "Nutri Levante", 10),
+    ("Comba de saltar", 990, "Deportes Mediterráneo", 5),
 ];
 
 /// Make the demo catalogue; returns the number of products.
-pub fn seed(conn: &mut Connection, today: NaiveDate) -> Result<usize, ApiError> {
+pub fn seed(conn: &mut Connection, today: NaiveDate, photos_dir: &Path) -> Result<usize, ApiError> {
     let tx = conn.transaction()?;
     let at = |hour: u32, minute: u32| format!("{}T{:02}:{:02}:00", today, hour, minute);
     let mut ids = Vec::new();
     for (name, price, supplier, stock) in PRODUCTS {
         let input = ProductInput { name: (*name).into(), price_cents: *price, supplier: (*supplier).into(), stock: Some(*stock) };
-        ids.push(shop::create(&tx, &input, today, &at(8, 0))?);
+        let id = shop::create(&tx, &input, today, &at(8, 0))?;
+        if let Some(photo) = DemoPhotos::get(&format!("{:02}.jpg", ids.len() + 1)) {
+            if crate::media::save_photo(photos_dir, id, &photo.data).is_ok() {
+                shop::photo_changed(&tx, id, true, &at(8, 0))?;
+            }
+        }
+        ids.push(id);
     }
     // A morning at the counter: some sales, two things taken by the family.
     let day: [(usize, &str, i64, u32, u32); 8] = [

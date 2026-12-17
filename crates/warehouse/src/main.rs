@@ -217,7 +217,7 @@ fn seed_demo(paths: &Paths) -> anyhow::Result<usize> {
     }
     let db = Db::open(&paths.db)?;
     let mut conn = db.lock();
-    seed::seed(&mut conn, app::today()).map_err(|e| anyhow::anyhow!("{}", e.message))
+    seed::seed(&mut conn, app::today(), &paths.photos).map_err(|e| anyhow::anyhow!("{}", e.message))
 }
 
 

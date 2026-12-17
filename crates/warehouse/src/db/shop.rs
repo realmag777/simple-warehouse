@@ -182,9 +182,10 @@ pub struct Moved {
     pub stock: i64,
 }
 
-/// Sell units of a product, or take them for own use (no sale). The stock may
-/// go below zero: the shelf is right, the number is corrected on the product.
-pub fn take(conn: &Connection, product_id: i64, kind: &str, units: i64, today: NaiveDate, now: &str) -> Result<Moved> {
+/// Sell units of a product, or take them for own use (no sale), optionally
+/// saying for whom (the customer, or who took it). The stock may go below
+/// zero: the shelf is right, the number is corrected on the product.
+pub fn take(conn: &Connection, product_id: i64, kind: &str, units: i64, person: &str, today: NaiveDate, now: &str) -> Result<Moved> {
     if !matches!(kind, "sale" | "own_use") {
         return Err(bad("error.kind_unknown"));
     }
@@ -195,9 +196,33 @@ pub fn take(conn: &Connection, product_id: i64, kind: &str, units: i64, today: N
     if !p.active {
         return Err(ApiError::conflict("error.product_removed"));
     }
+    let person = known_spelling(conn, person)?;
     // Own use keeps the sale price of the moment too: what was taken, at shop value.
     let id = record(conn, kind, product_id, -units, p.price_cents, today, now)?;
+    conn.execute("UPDATE movements SET person = ?1 WHERE id = ?2", params![person, id])?;
     Ok(Moved { id, product_id, kind: kind.to_string(), units, price_cents: p.price_cents, stock: p.stock - units })
+}
+
+/// A name as it was first written: "álex" typed later becomes "Álex", so one
+/// person is one name in the statistics (SQLite's NOCASE knows only ASCII).
+fn known_spelling(conn: &Connection, typed: &str) -> rusqlite::Result<String> {
+    let name: String = typed.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(40).collect();
+    if name.is_empty() {
+        return Ok(name);
+    }
+    let lower = name.to_lowercase();
+    let mut stmt = conn.prepare("SELECT person FROM movements WHERE person <> '' GROUP BY person ORDER BY min(id)")?;
+    let known: Vec<String> = stmt.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    Ok(known.into_iter().find(|k| k.to_lowercase() == lower).unwrap_or(name))
+}
+
+/// Names already used at the counter, the most recent first.
+pub fn names(conn: &Connection) -> rusqlite::Result<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT person FROM movements WHERE person <> '' AND reverses IS NULL GROUP BY person COLLATE NOCASE ORDER BY max(id) DESC LIMIT 30",
+    )?;
+    let rows = stmt.query_map([], |r| r.get(0))?;
+    rows.collect()
 }
 
 /// Undo a sale or an own use of today: a movement with the opposite quantity.
@@ -216,7 +241,8 @@ pub fn undo(conn: &Connection, movement_id: i64, today: NaiveDate, now: &str) ->
         return Err(ApiError::conflict("error.cannot_undo"));
     }
     conn.execute(
-        "INSERT INTO movements(at, date, kind, product_id, qty, price_cents, reverses) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        "INSERT INTO movements(at, date, kind, product_id, qty, price_cents, reverses, person)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, person FROM movements WHERE id = ?7",
         params![now, today.to_string(), kind, product_id, -qty, price, movement_id],
     )?;
     let id = conn.last_insert_rowid();
@@ -232,6 +258,157 @@ pub fn sales_of_day(conn: &Connection, day: NaiveDate) -> rusqlite::Result<(i64,
         [day.to_string()],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )
+}
+
+// ------------------------------------------------------------- statistics
+
+/// What the statistics screen asks for.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct HistoryQuery {
+    /// First and last day, `YYYY-MM-DD`, both included.
+    pub from: String,
+    pub to: String,
+    /// `sale`, `own_use` or empty for both.
+    pub kind: String,
+    /// A name, `-` for "no name given", or empty for everybody.
+    pub person: String,
+}
+
+/// One sale or own use, as the list shows it.
+#[derive(Debug, Serialize)]
+pub struct Entry {
+    pub id: i64,
+    pub date: String,
+    pub time: String,
+    pub kind: String,
+    pub product_id: i64,
+    pub product: String,
+    pub photo_version: i64,
+    pub units: i64,
+    pub price_cents: i64,
+    pub amount_cents: i64,
+    pub person: String,
+    /// Undone from the confirmation; listed, but left out of every total.
+    pub undone: bool,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct Totals {
+    pub sales_cents: i64,
+    pub sales_units: i64,
+    pub own_units: i64,
+    /// Own use at the sale price of the moment.
+    pub own_value_cents: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PersonTotals {
+    pub person: String,
+    #[serde(flatten)]
+    pub totals: Totals,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ProductTotals {
+    pub product_id: i64,
+    pub product: String,
+    pub photo_version: i64,
+    #[serde(flatten)]
+    pub totals: Totals,
+}
+
+#[derive(Debug, Serialize)]
+pub struct History {
+    pub entries: Vec<Entry>,
+    /// More entries than listed (the list stops at `LIST_LIMIT`).
+    pub more: bool,
+    pub totals: Totals,
+    pub by_person: Vec<PersonTotals>,
+    pub by_product: Vec<ProductTotals>,
+}
+
+const LIST_LIMIT: usize = 500;
+
+fn add(t: &mut Totals, e: &Entry) {
+    if e.kind == "sale" {
+        t.sales_units += e.units;
+        t.sales_cents += e.amount_cents;
+    } else {
+        t.own_units += e.units;
+        t.own_value_cents += e.amount_cents;
+    }
+}
+
+/// Who got what and when: sales and own use of a period, newest first, with
+/// totals overall, per person and per product.
+pub fn history(conn: &Connection, q: &HistoryQuery) -> Result<History> {
+    let day = |text: &str| NaiveDate::parse_from_str(text, "%Y-%m-%d").map_err(|_| bad("error.date_invalid"));
+    let (from, to) = (day(&q.from)?, day(&q.to)?);
+    if !matches!(q.kind.as_str(), "" | "sale" | "own_use") {
+        return Err(bad("error.kind_unknown"));
+    }
+    let mut stmt = conn.prepare(
+        "SELECT m.id, m.date, m.at, m.kind, m.product_id, p.name, p.photo_version, -m.qty, m.price_cents, m.person,
+                m.reversed_by IS NOT NULL
+         FROM movements m JOIN products p ON p.id = m.product_id
+         WHERE m.kind IN ('sale', 'own_use') AND m.reverses IS NULL AND m.date BETWEEN ?1 AND ?2
+           AND (?3 = '' OR m.kind = ?3)
+           AND (?4 = '' OR (?4 = '-' AND m.person = '') OR m.person = ?4 COLLATE NOCASE)
+         ORDER BY m.at DESC, m.id DESC",
+    )?;
+    let all: Vec<Entry> = stmt
+        .query_map(params![from.to_string(), to.to_string(), q.kind, q.person.trim()], |r| {
+            let at: String = r.get(2)?;
+            let units: i64 = r.get(7)?;
+            let price: i64 = r.get(8)?;
+            Ok(Entry {
+                id: r.get(0)?,
+                date: r.get(1)?,
+                time: at.get(11..16).unwrap_or("").to_string(),
+                kind: r.get(3)?,
+                product_id: r.get(4)?,
+                product: r.get(5)?,
+                photo_version: r.get(6)?,
+                units,
+                price_cents: price,
+                amount_cents: units * price,
+                person: r.get(9)?,
+                undone: r.get(10)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+
+    let mut totals = Totals::default();
+    let mut people: Vec<PersonTotals> = Vec::new();
+    let mut products: Vec<ProductTotals> = Vec::new();
+    for e in all.iter().filter(|e| !e.undone) {
+        add(&mut totals, e);
+        let at = match people.iter().position(|p| p.person.eq_ignore_ascii_case(&e.person)) {
+            Some(i) => i,
+            None => {
+                people.push(PersonTotals { person: e.person.clone(), totals: Totals::default() });
+                people.len() - 1
+            }
+        };
+        add(&mut people[at].totals, e);
+        let at = match products.iter().position(|p| p.product_id == e.product_id) {
+            Some(i) => i,
+            None => {
+                products.push(ProductTotals { product_id: e.product_id, product: e.product.clone(), photo_version: e.photo_version, totals: Totals::default() });
+                products.len() - 1
+            }
+        };
+        add(&mut products[at].totals, e);
+    }
+    let weight = |t: &Totals| t.sales_cents + t.own_value_cents;
+    // Named people first by amount, "no name" last.
+    people.sort_by(|a, b| a.person.is_empty().cmp(&b.person.is_empty()).then(weight(&b.totals).cmp(&weight(&a.totals))));
+    products.sort_by(|a, b| (b.totals.sales_units + b.totals.own_units).cmp(&(a.totals.sales_units + a.totals.own_units)).then(a.product.cmp(&b.product)));
+    products.truncate(10);
+    let more = all.len() > LIST_LIMIT;
+    let entries = all.into_iter().take(LIST_LIMIT).collect();
+    Ok(History { entries, more, totals, by_person: people, by_product: products })
 }
 
 #[cfg(test)]
@@ -275,9 +452,9 @@ mod tests {
         let db = Db::memory();
         let conn = db.lock();
         let water = create(&conn, &input("Agua", 150, "", Some(10)), day(), NOW).unwrap();
-        let sold = take(&conn, water, "sale", 2, day(), NOW).unwrap();
+        let sold = take(&conn, water, "sale", 2, "", day(), NOW).unwrap();
         assert_eq!((sold.stock, sold.units), (8, 2));
-        let taken = take(&conn, water, "own_use", 3, day(), NOW).unwrap();
+        let taken = take(&conn, water, "own_use", 3, "", day(), NOW).unwrap();
         assert_eq!(taken.stock, 5);
         assert_eq!(sales_of_day(&conn, day()).unwrap(), (300, 2));
         // Undo the own use: stock back, sales the same; twice is refused.
@@ -289,14 +466,14 @@ mod tests {
         undo(&conn, sold.id, day(), NOW).unwrap();
         assert_eq!(sales_of_day(&conn, day()).unwrap(), (0, 0));
         // Yesterday's movements are not undone here.
-        let old = take(&conn, water, "sale", 1, day().pred_opt().unwrap(), NOW).unwrap();
+        let old = take(&conn, water, "sale", 1, "", day().pred_opt().unwrap(), NOW).unwrap();
         assert_eq!(undo(&conn, old.id, day(), NOW).unwrap_err().message, "error.cannot_undo");
         // Limits and removed products.
-        assert_eq!(take(&conn, water, "sale", 0, day(), NOW).unwrap_err().message, "error.qty_invalid");
-        assert_eq!(take(&conn, water, "gift", 1, day(), NOW).unwrap_err().message, "error.kind_unknown");
+        assert_eq!(take(&conn, water, "sale", 0, "", day(), NOW).unwrap_err().message, "error.qty_invalid");
+        assert_eq!(take(&conn, water, "gift", 1, "", day(), NOW).unwrap_err().message, "error.kind_unknown");
         remove(&conn, water, NOW).unwrap();
         assert!(products(&conn).unwrap().is_empty());
-        assert_eq!(take(&conn, water, "sale", 1, day(), NOW).unwrap_err().message, "error.product_removed");
+        assert_eq!(take(&conn, water, "sale", 1, "", day(), NOW).unwrap_err().message, "error.product_removed");
     }
 
     #[test]
@@ -304,6 +481,42 @@ mod tests {
         let db = Db::memory();
         let conn = db.lock();
         let bar = create(&conn, &input("Barrita", 250, "", Some(1)), day(), NOW).unwrap();
-        assert_eq!(take(&conn, bar, "sale", 3, day(), NOW).unwrap().stock, -2);
+        assert_eq!(take(&conn, bar, "sale", 3, "", day(), NOW).unwrap().stock, -2);
+    }
+
+    #[test]
+    fn statistics_say_who_got_what_and_when() {
+        let db = Db::memory();
+        let conn = db.lock();
+        let water = create(&conn, &input("Agua", 150, "", Some(50)), day(), NOW).unwrap();
+        let bar = create(&conn, &input("Barrita", 250, "", Some(50)), day(), NOW).unwrap();
+        take(&conn, water, "sale", 2, "", day(), "2026-12-17T09:10:00").unwrap();
+        take(&conn, bar, "sale", 1, "Laura", day(), "2026-12-17T09:20:00").unwrap();
+        take(&conn, water, "own_use", 1, "Álex", day(), "2026-12-17T10:00:00").unwrap();
+        take(&conn, bar, "own_use", 2, " álex ", day(), "2026-12-17T11:00:00").unwrap();
+        let undone = take(&conn, bar, "own_use", 5, "Dani", day(), "2026-12-17T12:00:00").unwrap();
+        undo(&conn, undone.id, day(), "2026-12-17T12:01:00").unwrap();
+        take(&conn, water, "sale", 1, "", day().pred_opt().unwrap(), "2026-12-16T18:00:00").unwrap();
+        // Names offered at the counter: most recent first, the same name once.
+        assert_eq!(names(&conn).unwrap(), vec!["Dani".to_string(), "Álex".to_string(), "Laura".to_string()]);
+
+        let q = |kind: &str, person: &str| HistoryQuery { from: day().to_string(), to: day().to_string(), kind: kind.into(), person: person.into() };
+        let h = history(&conn, &q("", "")).unwrap();
+        assert_eq!(h.entries.len(), 5, "today, the undone one listed, its undoing not");
+        assert_eq!(h.entries[0].time, "12:00");
+        assert!(h.entries[0].undone);
+        assert_eq!((h.totals.sales_cents, h.totals.sales_units, h.totals.own_units, h.totals.own_value_cents), (550, 3, 3, 650));
+        let alex = h.by_person.iter().find(|p| p.person == "Álex").unwrap();
+        assert_eq!((alex.totals.own_units, alex.totals.own_value_cents), (3, 650));
+        assert_eq!(h.by_person.last().unwrap().person, "", "no name last");
+        assert!(h.by_person.iter().all(|p| p.person != "Dani"), "undone only: not in the totals");
+        // Filters.
+        assert_eq!(history(&conn, &q("own_use", "")).unwrap().entries.len(), 3);
+        assert_eq!(history(&conn, &q("", "-")).unwrap().entries.len(), 1);
+        assert_eq!(history(&conn, &q("sale", "laura")).unwrap().totals.sales_cents, 250);
+        // A wider period takes yesterday too.
+        let week = HistoryQuery { from: "2026-12-11".into(), to: day().to_string(), ..Default::default() };
+        assert_eq!(history(&conn, &week).unwrap().totals.sales_units, 4);
+        assert_eq!(history(&conn, &HistoryQuery { from: "x".into(), ..Default::default() }).unwrap_err().message, "error.date_invalid");
     }
 }

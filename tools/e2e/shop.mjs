@@ -79,6 +79,48 @@ try {
     c.ok(await today() === sales, 'sales untouched');
   });
 
+  await c.step('for whom: a known name as a button, a new one typed', async () => {
+    await openTile(WATER);
+    await page.waitFor('document.querySelectorAll(".who .chip").length >= 4');
+    await page.click('.who .chip', 'Dani');
+    c.ok(await page.eval('document.querySelector(".who .chip.on").textContent') === 'Dani', 'Dani picked');
+    await page.click('.big.own');
+    await page.waitFor('!document.querySelector(".card")');
+    c.ok(nb(await page.eval('document.querySelector("#toast").textContent')).includes('→ Dani'), 'toast names Dani');
+    await openTile(BAR);
+    await page.eval(`(() => { const i = document.querySelector('.who-input'); i.value = 'Lucía'; i.dispatchEvent(new Event('input')); })()`);
+    await page.click('.big.sell');
+    await page.waitFor('!document.querySelector(".card")');
+    c.ok(await page.eval('S.names[0]') === 'Lucía', 'new name offered first next time');
+  });
+
+  await c.step('statistics: who got what and when', async () => {
+    await page.click('#statsBtn');
+    await page.waitFor('document.querySelector(".stats .stats-cards") && document.querySelector(".stats-detail tbody tr")');
+    const rows = () => page.eval('document.querySelectorAll(".stats-detail tbody tr").length');
+    const today = await rows();
+    c.ok(today >= 12, 'today listed: ' + today);
+    c.ok(await page.eval('document.querySelectorAll(".stats-detail tr.undone").length') >= 1, 'the undone sale is struck through');
+    c.ok(await page.eval(`Array.from(document.querySelectorAll('.stats-cols tbody tr')).some((r) => r.textContent.includes('Dani'))`), 'Dani in "Por persona"');
+    await page.shot(shots + 'shop-stats.png');
+    await page.click('.seg button', 'Consumo propio');
+    await page.waitFor(`Array.from(document.querySelectorAll('.stats-detail .badge')).every((b) => b.classList.contains('own_use'))`);
+    c.ok(true, 'only own use');
+    await page.eval(`(() => { const s = document.querySelector('.person-filter'); s.value = 'Dani'; s.dispatchEvent(new Event('change')); })()`);
+    await page.waitFor(`document.querySelectorAll('.stats-detail tbody tr').length >= 1 && Array.from(document.querySelectorAll('.stats-detail tbody tr td:last-child')).every((td) => td.textContent === 'Dani')`);
+    c.ok(true, 'only Dani');
+    // Both switches have a "Todo": the second one is the kind.
+    await page.eval(`Array.from(document.querySelectorAll('.seg')[1].querySelectorAll('button')).find((b) => b.textContent === 'Todo').click()`);
+    await sleep(400);
+    await page.eval(`(() => { const s = document.querySelector('.person-filter'); s.value = ''; s.dispatchEvent(new Event('change')); })()`);
+    await page.waitFor(`Array.from(document.querySelectorAll('.stats-detail .badge')).some((b) => b.classList.contains('sale'))`);
+    await sleep(400);
+    await page.eval(`Array.from(document.querySelectorAll('.seg')[0].querySelectorAll('button')).find((b) => b.textContent === 'Todo').click()`);
+    await sleep(600);
+    c.ok(await rows() > today, 'all days list more than today');
+    await page.key('Escape');
+  });
+
   await c.step('a new product with a photo and a new supplier', async () => {
     await page.click('#addBtn');
     await page.waitFor('document.querySelector(".form")');

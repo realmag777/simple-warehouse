@@ -1,7 +1,7 @@
 //! The shop catalogue over HTTP: products, their photos, selling and own use.
 
 use axum::body::{Body, Bytes};
-use axum::extract::{DefaultBodyLimit, Path, State};
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
@@ -24,6 +24,7 @@ pub fn routes() -> Router<AppState> {
         )
         .route("/api/products/{id}/take", post(take_post))
         .route("/api/movements/{id}/undo", post(undo_post))
+        .route("/api/history", get(history_get))
 }
 
 /// Everything the catalogue screen draws: products, supplier names, today's sales.
@@ -34,6 +35,7 @@ async fn catalog_get(State(state): State<AppState>) -> ApiResult<Json<Value>> {
         Ok(Json(json!({
             "products": shop::products(&conn)?,
             "suppliers": shop::suppliers(&conn)?,
+            "names": shop::names(&conn)?,
             "today": { "sales_cents": sales_cents, "sales_units": sales_units },
         })))
     })
@@ -114,11 +116,14 @@ struct TakeBody {
     /// `sale` or `own_use`.
     kind: String,
     units: i64,
+    /// For whom: the customer, or who took it (optional).
+    #[serde(default)]
+    person: String,
 }
 
 async fn take_post(State(state): State<AppState>, Path(id): Path<i64>, Json(body): Json<TakeBody>) -> ApiResult<Json<Value>> {
     blocking(move || {
-        let moved = shop::take(&state.db.lock(), id, &body.kind, body.units, today(), &now_string())?;
+        let moved = shop::take(&state.db.lock(), id, &body.kind, body.units, &body.person, today(), &now_string())?;
         log::info!("{} of {} units of product {id}", moved.kind, moved.units);
         Ok(Json(json!(moved)))
     })
@@ -135,4 +140,9 @@ async fn undo_post(State(state): State<AppState>, Path(id): Path<i64>) -> ApiRes
         Ok(Json(json!(moved)))
     })
     .await
+}
+
+/// Statistics: who got what and when in a period.
+async fn history_get(State(state): State<AppState>, Query(q): Query<shop::HistoryQuery>) -> ApiResult<Json<Value>> {
+    blocking(move || Ok(Json(json!(shop::history(&state.db.lock(), &q)?)))).await
 }

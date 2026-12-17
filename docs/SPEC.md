@@ -14,6 +14,8 @@ The gym's shop as one screen of tiles. The complete stock program (receipts, doc
   - **Vender · amount** (green): a sale at the price of the moment.
   - **Consumo propio** (orange): taken by the family or staff; leaves the stock, is not a sale.
   - "Editar" opens the form; the form can take the product out of the catalogue (its history stays).
+- **For whom (optional).** Above the two buttons: "¿Para quién?" with the names already used as buttons (most recent first) and a field for a new name. A sale keeps the customer, an own use who took it. Leaving it empty is fine.
+- **Statistics.** "Estadísticas" on the top bar (and today's sales figure): sales and own use of today, yesterday, 7 days, this month or all, filtered by kind and by person; totals, per person (bought / took), the products moved most, and every line with day, time, product, units, amount and for whom. An undone action is listed struck through and left out of the totals.
 - **Undo.** The message that confirms a sale or an own use offers "Deshacer" for 10 seconds; an action of today can be undone once.
 - **Today.** The top bar shows today's sales ("Hoy 62,50 €").
 - **Pictures.** A photo from a file (a phone photo, a picture from the supplier's site). Without a photo the tile still has a picture: a colour of its own and an emoji guessed from the name (water, drink, shake, protein, bar, creatine, gloves…).

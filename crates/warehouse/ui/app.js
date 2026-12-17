@@ -6,10 +6,12 @@
  * staff: out of stock without a sale). Every action can be undone from the
  * message that confirms it. */
 
-const S = { boot: null, dict: {}, products: [], suppliers: [], today: null, query: '', modal: null };
+const S = { boot: null, dict: {}, products: [], suppliers: [], names: [], today: null, query: '', modal: null };
 const $ = (id) => document.getElementById(id);
 
 function t(key, args) {
+  // Singular form when the count is exactly one ("1 ud.", "1 vendida").
+  if (args && String(args.n) === '1' && Object.prototype.hasOwnProperty.call(S.dict, key + '_one')) key += '_one';
   let text = Object.prototype.hasOwnProperty.call(S.dict, key) ? S.dict[key] : key;
   if (args) for (const [name, value] of Object.entries(args)) text = text.split('{' + name + '}').join(String(value));
   return text;
@@ -133,9 +135,93 @@ async function loadCatalog() {
   const data = await api('GET', '/api/catalog');
   S.products = data.products;
   S.suppliers = data.suppliers;
+  S.names = data.names || [];
   S.today = data.today;
   renderCatalog();
   renderToday();
+}
+
+// ------------------------------------------------------------- statistics
+
+// Who got what and when: sales and own use of a period, with totals overall,
+// per person and per product, and every line with its time and name.
+const PERIODS = ['today', 'yesterday', 'week', 'month', 'all'];
+
+function isoDay(date) {
+  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+}
+function periodRange(period) {
+  const today = new Date(S.boot.today + 'T12:00:00');
+  const shift = (days) => { const d = new Date(today); d.setDate(d.getDate() + days); return isoDay(d); };
+  switch (period) {
+    case 'yesterday': return [shift(-1), shift(-1)];
+    case 'week': return [shift(-6), S.boot.today];
+    case 'month': return [S.boot.today.slice(0, 8) + '01', S.boot.today];
+    case 'all': return ['2000-01-01', S.boot.today];
+    default: return [S.boot.today, S.boot.today];
+  }
+}
+const statDate = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + (iso.slice(0, 4) === S.boot.today.slice(0, 4) ? '' : '/' + iso.slice(0, 4));
+
+function openStats() {
+  const f = { period: 'today', kind: '', person: '' };
+  const body = h('div', { class: 'stats-body' });
+  const segment = (values, current, label, pick) => h('div', { class: 'seg' }, values.map((v) => h('button', {
+    class: v === current ? 'on' : '', type: 'button', onclick: () => pick(v),
+  }, t(label + (v || 'all')))));
+  const draw = async () => {
+    const [from, to] = periodRange(f.period);
+    let data;
+    try {
+      data = await api('GET', `/api/history?from=${from}&to=${to}&kind=${f.kind}&person=${encodeURIComponent(f.person)}`);
+    } catch (err) { showError(err); return; }
+    if (!S.modal) return;
+    const person = h('select', { class: 'person-filter', onchange: (e) => { f.person = e.target.value; draw(); } },
+      h('option', { value: '' }, t('stats.everybody')),
+      S.names.map((name) => h('option', { value: name }, name)),
+      h('option', { value: '-' }, t('stats.no_name')));
+    person.value = f.person;
+    const tot = data.totals;
+    const nameOf = (p) => p || t('stats.no_name');
+    const kindBadge = (kind) => h('span', { class: 'badge ' + kind }, t('stats.badge_' + kind));
+    body.replaceChildren(
+      h('div', { class: 'stats-filters' },
+        segment(PERIODS, f.period, 'period.', (v) => { f.period = v; draw(); }),
+        segment(['', 'sale', 'own_use'], f.kind, 'stats.kind_', (v) => { f.kind = v; draw(); }),
+        person),
+      h('div', { class: 'stats-cards' },
+        h('div', { class: 'stat sale' }, h('span', { class: 'k' }, t('stats.sales')), h('b', null, money(tot.sales_cents)), h('span', { class: 'sub' }, t('stats.units', { n: tot.sales_units }))),
+        h('div', { class: 'stat own' }, h('span', { class: 'k' }, t('stats.own')), h('b', null, t('stats.units', { n: tot.own_units })), h('span', { class: 'sub' }, t('stats.own_value', { m: money(tot.own_value_cents) })))),
+      data.entries.length ? h('div', { class: 'stats-cols' },
+        h('section', null, h('h3', null, t('stats.by_person')),
+          h('table', { class: 'tbl' },
+            h('thead', null, h('tr', null, h('th', null, t('stats.person')), h('th', { class: 'num' }, t('stats.bought')), h('th', { class: 'num' }, t('stats.took')))),
+            h('tbody', null, data.by_person.map((p) => h('tr', { class: 'clickable', onclick: () => { f.person = p.person || '-'; draw(); } },
+              h('td', { class: p.person ? '' : 'muted' }, nameOf(p.person)),
+              h('td', { class: 'num' }, p.sales_units ? money(p.sales_cents) + ' · ' + t('stats.units', { n: p.sales_units }) : '—'),
+              h('td', { class: 'num' }, p.own_units ? t('stats.units', { n: p.own_units }) + ' · ' + money(p.own_value_cents) : '—')))))),
+        h('section', null, h('h3', null, t('stats.top')),
+          h('div', { class: 'top-list' }, data.by_product.map((p) => h('div', { class: 'top-item' },
+            picture({ id: p.product_id, name: p.product, photo_version: p.photo_version }, 'mini'),
+            h('span', { class: 'grow' }, p.product),
+            h('span', { class: 'muted' }, [p.sales_units ? t('stats.sold_n', { n: p.sales_units }) : '', p.own_units ? t('stats.taken_n', { n: p.own_units }) : ''].filter(Boolean).join(' · '))))))) : null,
+      h('section', { class: 'stats-detail' }, h('h3', null, t('stats.detail')),
+        data.entries.length
+          ? h('table', { class: 'tbl' },
+            h('thead', null, h('tr', null, h('th', null, t('stats.when')), h('th', null, t('stats.product')), h('th', null, t('stats.what')),
+              h('th', { class: 'num' }, t('stats.units_col')), h('th', { class: 'num' }, t('stats.amount')), h('th', null, t('stats.whom')))),
+            h('tbody', null, data.entries.map((e) => h('tr', { class: e.undone ? 'undone' : '' },
+              h('td', { class: 'nowrap' }, statDate(e.date) + ' ' + e.time),
+              h('td', null, h('span', { class: 'prod' }, picture({ id: e.product_id, name: e.product, photo_version: e.photo_version }, 'mini'), e.product)),
+              h('td', null, kindBadge(e.kind), e.undone ? h('span', { class: 'muted small' }, ' ' + t('stats.undone')) : null),
+              h('td', { class: 'num' }, String(e.units)),
+              h('td', { class: 'num' }, money(e.amount_cents)),
+              h('td', { class: e.person ? '' : 'muted' }, e.person || '—')))))
+          : h('p', { class: 'muted empty-note' }, t('stats.empty')),
+        data.more ? h('p', { class: 'muted small' }, t('stats.more')) : null));
+  };
+  openModal(h('div', { class: 'stats' }, h('h2', null, t('stats.title')), body), 'wide');
+  draw();
 }
 
 // ----------------------------------------------------------------- modals
@@ -170,8 +256,21 @@ function openProduct(id) {
   const p = S.products.find((x) => x.id === id);
   if (!p) return;
   let units = 1;
+  // For whom (optional): a name used before as a button, or a new one typed.
+  let person = '';
+  const whoBox = h('div', { class: 'who' });
+  const other = h('input', { type: 'text', class: 'who-input', maxlength: '40', placeholder: t('card.other_name') });
+  other.addEventListener('input', () => { person = other.value.trim(); drawWho(); });
+  const drawWho = () => {
+    const chips = S.names.slice(0, 8).map((name) => h('button', {
+      class: 'chip' + (person.toLowerCase() === name.toLowerCase() ? ' on' : ''), type: 'button',
+      onclick: () => { person = person.toLowerCase() === name.toLowerCase() ? '' : name; other.value = ''; drawWho(); },
+    }, name));
+    whoBox.replaceChildren(h('span', { class: 'label' }, t('card.for_whom')), h('div', { class: 'chips' }, chips, other));
+  };
+  drawWho();
   const n = h('span', { class: 'n' }, '1');
-  const sell = h('button', { class: 'big sell', type: 'button', onclick: () => act(p, 'sale', units) });
+  const sell = h('button', { class: 'big sell', type: 'button', onclick: () => act(p, 'sale', units, person) });
   const setUnits = (value) => {
     units = Math.max(1, Math.min(99, value));
     n.textContent = String(units);
@@ -191,21 +290,22 @@ function openProduct(id) {
         h('button', { type: 'button', onclick: () => setUnits(units - 1) }, '−'),
         n,
         h('button', { type: 'button', onclick: () => setUnits(units + 1) }, '+')),
+      whoBox,
       sell,
-      h('button', { class: 'big own', type: 'button', onclick: () => act(p, 'own_use', units) }, t('card.own_use')),
+      h('button', { class: 'big own', type: 'button', onclick: () => act(p, 'own_use', units, person) }, t('card.own_use')),
       h('div', { class: 'hint' }, t('card.own_use_hint')),
       h('button', { class: 'link', type: 'button', onclick: () => openForm(p) }, t('card.edit')))));
   setTimeout(() => sell.focus(), 0);
 }
 
-async function act(p, kind, units) {
+async function act(p, kind, units, person) {
   try {
-    const moved = await api('POST', '/api/products/' + p.id + '/take', { kind, units });
+    const moved = await api('POST', '/api/products/' + p.id + '/take', { kind, units, person: person || '' });
     closeModal();
     await loadCatalog();
-    const text = kind === 'sale'
+    const text = (kind === 'sale'
       ? t('done.sale', { n: units, name: p.name, m: money(units * p.price_cents) })
-      : t('done.own_use', { n: units, name: p.name });
+      : t('done.own_use', { n: units, name: p.name })) + (person ? ' ' + t('done.to', { name: person }) : '');
     toast(text, { action: { label: t('done.undo'), run: () => undo(moved.id) } });
   } catch (err) { showError(err); }
 }
@@ -311,6 +411,9 @@ async function start() {
   $('addBtn').title = t('shop.add');
   $('addBtn').setAttribute('aria-label', t('shop.add'));
   $('addBtn').addEventListener('click', () => openForm(null));
+  $('statsBtn').textContent = t('stats.open');
+  $('statsBtn').addEventListener('click', openStats);
+  $('todaySales').addEventListener('click', openStats);
   $('search').addEventListener('input', (e) => { S.query = e.target.value; renderCatalog(); });
   $('search').addEventListener('keydown', (e) => {
     // Enter on a search with one product opens it.

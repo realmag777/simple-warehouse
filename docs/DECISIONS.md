@@ -116,3 +116,9 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 - **A product without a photo still has a picture**: a colour from its name and an emoji guessed from words of the name (water, drink, shake, protein, bar, creatine, gloves, towel…). The catalogue reads by images from the first minute; real photos replace them.
 - **No sorting options.** Tiles by name, a search on top (Ross: "поиска вверху достаточно").
 - **Today's sales in the top bar** are the only figure: it costs nothing and the owner looks for it first.
+
+## Who and statistics (shop-v0.3)
+
+- **"Para quién" is one optional name for both buttons**: the customer of a sale or the person who took something. Ross asked for statistics of "to whom and when what was sold or given"; one field covers both without a second step, and an empty name still works for the quick sale of a bottle of water.
+- **Names are plain text on the movement, not a people list.** The buttons offered are the names already used, most recent first; a name typed again with other capitals or accents is stored as first written, so one person stays one name in the statistics (SQLite's NOCASE compares only ASCII).
+- **Statistics read only the movements.** Nothing new is stored for them; periods are counted on the day of the movement; undone actions are shown struck through and excluded from every total; the list stops at 500 lines (the totals do not).

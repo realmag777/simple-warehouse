@@ -17,7 +17,17 @@ type Migration = fn(&Transaction) -> rusqlite::Result<()>;
 const BASELINE_VERSION: i64 = 1;
 
 /// Changes made after the baseline; the first one brings version 2.
-const MIGRATIONS: &[Migration] = &[];
+const MIGRATIONS: &[Migration] = &[who];
+
+/// Version 2: who a sale went to or who took a product for own use, as the
+/// name typed or picked at the counter (empty = not said). Names are plain
+/// text: the list of names offered is the names already used.
+fn who(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "ALTER TABLE movements ADD COLUMN person TEXT NOT NULL DEFAULT '';
+         CREATE INDEX movements_person ON movements(person);",
+    )
+}
 
 pub const LATEST_VERSION: i64 = BASELINE_VERSION + MIGRATIONS.len() as i64;
 

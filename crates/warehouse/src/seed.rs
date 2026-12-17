@@ -64,19 +64,31 @@ pub fn seed(conn: &mut Connection, today: NaiveDate, photos_dir: &Path) -> Resul
         }
         ids.push(id);
     }
-    // A morning at the counter: some sales, two things taken by the family.
-    let day: [(usize, &str, i64, u32, u32); 8] = [
-        (0, "sale", 2, 9, 12),
-        (7, "sale", 1, 9, 40),
-        (5, "sale", 1, 10, 5),
-        (0, "own_use", 1, 10, 30),
-        (11, "sale", 1, 11, 15),
-        (9, "sale", 2, 11, 50),
-        (2, "own_use", 1, 12, 20),
-        (18, "sale", 1, 12, 45),
+    // A few days at the counter: sales (some to a named customer) and what
+    // the family took. (product index, kind, units, for whom, days ago, time)
+    let moves: [(usize, &str, i64, &str, i64, u32, u32); 18] = [
+        (0, "sale", 2, "", 3, 10, 5),
+        (11, "sale", 1, "Laura", 3, 18, 40),
+        (2, "own_use", 1, "Álex", 3, 19, 10),
+        (7, "sale", 2, "", 2, 9, 30),
+        (5, "sale", 1, "", 2, 12, 15),
+        (0, "own_use", 2, "Dani", 2, 17, 0),
+        (18, "sale", 1, "Marcos", 2, 19, 45),
+        (9, "sale", 1, "", 1, 10, 20),
+        (4, "own_use", 1, "Álex", 1, 11, 0),
+        (14, "sale", 1, "Laura", 1, 18, 30),
+        (0, "sale", 2, "", 0, 9, 12),
+        (7, "sale", 1, "", 0, 9, 40),
+        (5, "sale", 1, "", 0, 10, 5),
+        (0, "own_use", 1, "Dani", 0, 10, 30),
+        (11, "sale", 1, "Marcos", 0, 11, 15),
+        (9, "sale", 2, "", 0, 11, 50),
+        (2, "own_use", 1, "Álex", 0, 12, 20),
+        (18, "sale", 1, "", 0, 12, 45),
     ];
-    for (index, kind, units, hour, minute) in day {
-        shop::take(&tx, ids[index], kind, units, today, &at(hour, minute))?;
+    for (index, kind, units, person, days_ago, hour, minute) in moves {
+        let day = today - chrono::Duration::days(days_ago);
+        shop::take(&tx, ids[index], kind, units, person, day, &format!("{}T{:02}:{:02}:00", day, hour, minute))?;
     }
     tx.commit()?;
     Ok(ids.len())

@@ -2,6 +2,12 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## shop-v0.3 (branch master2)
+
+- "¿Para quién?" on a product: the customer of a sale or who took it for own use; names used before come back as buttons (a later "álex" is the same person as "Álex").
+- Statistics: what was sold or taken, when and for whom; period (today, yesterday, 7 days, this month, all), kind and person filters; totals, per person, products moved most, every line.
+- Database version 2: `movements.person`. Demo: four days of sales and own use with names.
+
 ## shop-v0.2 (branch master2)
 
 - The demo shop has product photos: 28 pictures made with ChatGPT for the demo (no brands, no text), embedded in the exe and saved by `--seed-demo`; two more demo products (protein balls, skipping rope).

@@ -2,6 +2,11 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## shop-v0.4 (branch master2)
+
+- `docs/START-HERE.md`: working on Almacén at the club with Claude Code (get, build, try, install, change, send back).
+- The notice for a browser too old to run the page (from the complete version) is back.
+
 ## shop-v0.3 (branch master2)
 
 - "¿Para quién?" on a product: the customer of a sale or who took it for own use; names used before come back as buttons (a later "álex" is the same person as "Álex").

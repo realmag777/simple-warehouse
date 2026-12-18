@@ -143,3 +143,7 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 - **"¿Para quién?" is gone from the product card**: the owner does not want it. The column `movements.person` stays (older movements keep their names) but nothing new is written there and the statistics no longer show it.
 - **Statistics are by seller instead**: "Por vendedor", a seller filter and a "Vendedor" column. Movements from before the sellers show as "Sin vendedor (antes)".
 - **Password fields are plain text drawn as dots** (`-webkit-text-security: disc`), and every field has `autocomplete="off"`: the program opens in the club's own Chrome profile, and a real password field makes Chrome offer to save the password and suggest earlier ones. Chrome cannot be told so from the page any other way.
+
+## Photos with the laptop camera (gym-2026-12-18)
+
+- **"Hacer foto con la cámara" on the product form**, done as in the members program (Sparta): the browser's camera (`getUserMedia`, allowed on `127.0.0.1`), a live picture, "Hacer foto", then "Usar foto" or "Repetir". The shot is a JPEG sent like a chosen file, so the server reduces and stores it the same way. The camera opens over the form, so what was typed stays. Chrome asks once for the camera.

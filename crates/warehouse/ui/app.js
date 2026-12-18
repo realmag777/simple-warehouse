@@ -396,6 +396,59 @@ async function undo(movementId) {
   } catch (err) { showError(err); }
 }
 
+// ----------------------------------------------------------------- camera
+
+// The laptop's camera, as in the members program: a live picture, "Hacer
+// foto", then "Usar foto" or "Repetir". It opens over the product form,
+// which keeps what was typed. Chrome asks once for the camera.
+function openCamera(onPhoto) {
+  const video = h('video', { autoplay: true, playsinline: true, muted: true });
+  const canvas = h('canvas', { hidden: true });
+  let stream = null;
+  let shot = null;
+  const shoot = h('button', { class: 'btn primary', type: 'button' }, t('camera.take'));
+  const again = h('button', { class: 'btn', type: 'button', hidden: true }, t('camera.again'));
+  const layer = h('div', { class: 'cam-layer' },
+    h('div', { class: 'cam-box' },
+      h('h2', null, t('camera.title')),
+      h('div', { class: 'camera' }, video, canvas),
+      h('div', { class: 'form-actions' },
+        h('button', { class: 'btn', type: 'button', onclick: () => close() }, t('app.cancel')), again, shoot)));
+  const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  const close = () => {
+    if (stream) stream.getTracks().forEach((track) => track.stop());
+    document.removeEventListener('keydown', onKey, true);
+    layer.remove();
+  };
+  shoot.addEventListener('click', () => {
+    if (shot) { const blob = shot; close(); onPhoto(blob); return; }
+    if (!video.videoWidth) return;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    canvas.toBlob((blob) => {
+      shot = blob;
+      video.hidden = true;
+      canvas.hidden = false;
+      again.hidden = false;
+      shoot.textContent = t('camera.use');
+    }, 'image/jpeg', 0.92);
+  });
+  again.addEventListener('click', () => {
+    shot = null;
+    canvas.hidden = true;
+    video.hidden = false;
+    again.hidden = true;
+    shoot.textContent = t('camera.take');
+  });
+  document.addEventListener('keydown', onKey, true);
+  document.body.append(layer);
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { close(); toast(t('camera.error', { error: '—' }), { error: true }); return; }
+  navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+    .then((s) => { stream = s; if (!layer.isConnected) close(); else video.srcObject = s; })
+    .catch((err) => { close(); toast(t('camera.error', { error: err.message || err.name }), { error: true }); });
+}
+
 // ------------------------------------------------------------- product form
 
 function openForm(p) {
@@ -421,6 +474,7 @@ function openForm(p) {
     const hasPhoto = photoFile || (editing && p.photo_version && !photoRemoved);
     photoBox.replaceChildren(pic, h('div', { class: 'photo-btns' },
       h('button', { class: 'link', type: 'button', onclick: pickPhoto }, t(hasPhoto ? 'form.photo_change' : 'form.photo_pick')),
+      h('button', { class: 'link', type: 'button', onclick: () => openCamera((blob) => { photoFile = blob; photoRemoved = false; drawPhoto(); }) }, t('camera.open')),
       hasPhoto ? h('button', { class: 'link', type: 'button', onclick: () => { photoFile = null; photoRemoved = true; drawPhoto(); } }, t('form.photo_remove')) : null));
   };
   const pickPhoto = () => {

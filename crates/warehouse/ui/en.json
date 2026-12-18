@@ -171,5 +171,11 @@
   "stats.all_sellers": "All sellers",
   "stats.no_seller": "No seller (earlier)",
   "stats.by_seller": "By seller",
-  "stats.sold": "Sold"
+  "stats.sold": "Sold",
+  "camera.open": "Take a photo with the camera",
+  "camera.title": "Camera",
+  "camera.take": "Take photo",
+  "camera.again": "Retake",
+  "camera.use": "Use photo",
+  "camera.error": "Cannot open the camera: {error}"
 }

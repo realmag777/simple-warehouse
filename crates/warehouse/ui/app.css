@@ -227,3 +227,11 @@ button { font: inherit; }
 .seller-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .seller-row input { flex: 1; min-width: 160px; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); font-size: 16px; }
 .seller-row .btn.danger { margin-right: 0; padding: 0 12px; }
+
+/* ----------------------------------------------------------------- camera */
+.cam-layer { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); display: grid; place-items: center; padding: 20px; z-index: 15; }
+.cam-box { background: #fff; border-radius: 22px; padding: 24px 26px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, .3); }
+.cam-box h2 { margin: 0; font-size: 22px; }
+.camera video, .camera canvas { width: 640px; max-width: 80vw; max-height: 62vh; object-fit: contain; border-radius: 14px; background: #000; display: block; }
+.camera [hidden] { display: none; }
+.photo-btns { flex-wrap: wrap; }

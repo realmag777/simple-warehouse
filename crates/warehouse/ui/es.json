@@ -171,5 +171,11 @@
   "stats.all_sellers": "Todos los vendedores",
   "stats.no_seller": "Sin vendedor (antes)",
   "stats.by_seller": "Por vendedor",
-  "stats.sold": "Vendió"
+  "stats.sold": "Vendió",
+  "camera.open": "Hacer foto con la cámara",
+  "camera.title": "Cámara",
+  "camera.take": "Hacer foto",
+  "camera.again": "Repetir",
+  "camera.use": "Usar foto",
+  "camera.error": "No se puede abrir la cámara: {error}"
 }

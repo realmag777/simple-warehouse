@@ -249,3 +249,12 @@ button { font: inherit; }
 .crop-zoom-row { display: flex; align-items: center; gap: 10px; width: min(460px, 80vw); color: var(--muted); font-size: 20px; }
 .crop-zoom { flex: 1; }
 .crop-box .form-actions { align-self: stretch; }
+
+/* ---------------------------------------------------------------- returns */
+.ret-btn { height: 30px; padding: 0 12px; border-radius: 8px; border: 1.5px solid var(--line); background: #fff; color: var(--accent); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ret-btn:hover { border-color: var(--accent); }
+.ret-box { width: min(440px, 90vw); }
+.ret-box .prod { display: flex; align-items: center; gap: 10px; font-size: 18px; }
+.ret-box p { margin: 0; }
+.ret-amount { font-size: 22px; font-weight: 700; }
+.badge.return { background: rgba(0, 122, 255, .12); color: var(--accent); }

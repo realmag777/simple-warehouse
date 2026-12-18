@@ -228,19 +228,79 @@ function openStats() {
         data.entries.length
           ? h('table', { class: 'tbl' },
             h('thead', null, h('tr', null, h('th', null, t('stats.when')), h('th', null, t('stats.product')), h('th', null, t('stats.what')),
-              h('th', { class: 'num' }, t('stats.units_col')), h('th', { class: 'num' }, t('stats.amount')), h('th', null, t('stats.seller')))),
-            h('tbody', null, data.entries.map((e) => h('tr', { class: e.undone ? 'undone' : '' },
-              h('td', { class: 'nowrap' }, statDate(e.date) + ' ' + e.time),
-              h('td', null, h('span', { class: 'prod' }, picture({ id: e.product_id, name: e.product, photo_version: e.photo_version }, 'mini'), e.product)),
-              h('td', null, kindBadge(e.kind), e.undone ? h('span', { class: 'muted small' }, ' ' + t('stats.undone')) : null),
-              h('td', { class: 'num' }, String(e.units)),
-              h('td', { class: 'num' }, money(e.amount_cents)),
-              h('td', { class: e.seller ? '' : 'muted' }, e.seller || '—')))))
+              h('th', { class: 'num' }, t('stats.units_col')), h('th', { class: 'num' }, t('stats.amount')), h('th', null, t('stats.seller')), h('th', null, ''))),
+            h('tbody', null, data.entries.map((e) => {
+              const left = e.units - e.returned;
+              const canReturn = e.kind === 'sale' && !e.return_of && !e.undone && left > 0;
+              return h('tr', { class: e.undone ? 'undone' : '' },
+                h('td', { class: 'nowrap' }, statDate(e.date) + ' ' + e.time),
+                h('td', null, h('span', { class: 'prod' }, picture({ id: e.product_id, name: e.product, photo_version: e.photo_version }, 'mini'), e.product)),
+                h('td', null, kindBadge(e.return_of ? 'return' : e.kind),
+                  e.undone ? h('span', { class: 'muted small' }, ' ' + t('stats.undone')) : null,
+                  e.returned ? h('span', { class: 'muted small' }, ' ' + t('stats.returned_n', { n: e.returned })) : null),
+                h('td', { class: 'num' }, String(e.units)),
+                h('td', { class: 'num' }, money(e.amount_cents)),
+                h('td', { class: e.seller ? '' : 'muted' }, e.seller || '—'),
+                h('td', { class: 'num' }, canReturn
+                  ? h('button', { class: 'ret-btn', type: 'button', onclick: () => openReturn(e, left, draw) }, t('stats.return_btn'))
+                  : null));
+            })))
           : h('p', { class: 'muted empty-note' }, t('stats.empty')),
         data.more ? h('p', { class: 'muted small' }, t('stats.more')) : null));
   };
   openModal(h('div', { class: 'stats' }, h('h2', null, t('stats.title')), body), 'wide');
   draw();
+}
+
+// ------------------------------------------------------------- returns
+
+// A return (devolución) from the statistics: how many units come back
+// (all that is left of the sale by default), signed with a seller's or the
+// administrator's password. The units go back into stock; the money given
+// back leaves today's sales. An exchange is a return plus a new sale.
+function openReturn(e, left, redraw) {
+  let units = left;
+  const n = h('span', { class: 'n' }, String(units));
+  const amount = h('div', { class: 'ret-amount' });
+  const setUnits = (v) => {
+    units = Math.max(1, Math.min(left, v));
+    n.textContent = String(units);
+    amount.textContent = t('ret.amount', { m: money(units * e.price_cents) });
+  };
+  const pass = secretInput('pass-input', t('card.password'));
+  const ok = h('button', { class: 'btn primary', type: 'button' }, t('ret.ok'));
+  const layer = h('div', { class: 'cam-layer' },
+    h('div', { class: 'cam-box ret-box' },
+      h('h2', null, t('ret.title')),
+      h('div', { class: 'prod' }, picture({ id: e.product_id, name: e.product, photo_version: e.photo_version }, 'mini'),
+        h('b', null, e.product)),
+      h('p', { class: 'muted' }, t('ret.sold', { n: e.units, date: statDate(e.date) + ' ' + e.time, m: money(e.amount_cents) })),
+      left > 1 ? h('div', { class: 'qty' },
+        h('span', { class: 'label' }, t('ret.units')),
+        h('button', { type: 'button', onclick: () => setUnits(units - 1) }, '−'), n,
+        h('button', { type: 'button', onclick: () => setUnits(units + 1) }, '+')) : null,
+      amount,
+      pass,
+      h('div', { class: 'form-actions' }, h('button', { class: 'btn', type: 'button', onclick: () => close() }, t('app.cancel')), ok)));
+  const onKey = (ev) => {
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); }
+    else if (ev.key === 'Enter' && document.activeElement === pass) { ev.preventDefault(); ok.click(); }
+  };
+  const close = () => { document.removeEventListener('keydown', onKey, true); layer.remove(); };
+  ok.addEventListener('click', async () => {
+    if (!pass.value) { pass.classList.add('invalid'); pass.focus(); toast(t('card.password_needed'), { error: true }); return; }
+    try {
+      await api('POST', '/api/movements/' + e.id + '/return', { units, password: pass.value });
+      close();
+      toast(t('done.returned', { n: units, name: e.product, m: money(units * e.price_cents) }));
+      await loadCatalog();
+      redraw();
+    } catch (err) { pass.value = ''; pass.classList.add('invalid'); pass.focus(); showError(err); }
+  });
+  setUnits(left);
+  document.addEventListener('keydown', onKey, true);
+  document.body.append(layer);
+  setTimeout(() => pass.focus(), 0);
 }
 
 // ------------------------------------------------------- Ajustes (admin)

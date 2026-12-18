@@ -182,5 +182,18 @@
   "crop.hint": "Drag the photo to centre it; zoom with the slider or the mouse wheel. This is how the catalogue shows it.",
   "crop.use": "Use photo",
   "crop.reset": "Start again",
-  "crop.adjust": "Fit photo"
+  "crop.adjust": "Fit photo",
+  "stats.return_btn": "Return",
+  "stats.badge_return": "Return",
+  "stats.returned_n": "· {n} returned",
+  "stats.returned_n_one": "· {n} returned",
+  "ret.title": "Return to stock",
+  "ret.sold": "Sold: {n} units on {date} · {m}",
+  "ret.units": "Units returned",
+  "ret.amount": "{m} given back",
+  "ret.ok": "Return",
+  "done.returned": "Returned: {n} × {name} · {m}. Back in stock.",
+  "error.cannot_return": "This sale cannot be returned",
+  "error.return_too_many": "Cannot return more units than were sold",
+  "ret.sold_one": "Sold: {n} unit on {date} · {m}"
 }

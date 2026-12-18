@@ -182,5 +182,18 @@
   "crop.hint": "Arrastre la foto para centrarla; acerque o aleje con la barra o la rueda del ratón. Así se verá en el catálogo.",
   "crop.use": "Usar foto",
   "crop.reset": "Volver a empezar",
-  "crop.adjust": "Ajustar foto"
+  "crop.adjust": "Ajustar foto",
+  "stats.return_btn": "Devolver",
+  "stats.badge_return": "Devolución",
+  "stats.returned_n": "· {n} devueltas",
+  "stats.returned_n_one": "· {n} devuelta",
+  "ret.title": "Devolver al almacén",
+  "ret.sold": "Vendido: {n} uds. el {date} · {m}",
+  "ret.units": "Unidades que se devuelven",
+  "ret.amount": "Se devuelve {m}",
+  "ret.ok": "Devolver",
+  "done.returned": "Devuelto: {n} × {name} · {m}. Vuelve al almacén.",
+  "error.cannot_return": "Esta venta no se puede devolver",
+  "error.return_too_many": "No se pueden devolver más unidades de las vendidas",
+  "ret.sold_one": "Vendido: {n} ud. el {date} · {m}"
 }

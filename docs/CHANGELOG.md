@@ -2,6 +2,10 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## v1.0.2 (branch gym-2026-12-18)
+
+- Returns (devoluciones) from the statistics: "Devolver" on a sale of any day, all or some of its units, signed with a seller's or the administrator's password. The units go back into stock; the return is listed on its own day ("Devolución", negative units and amount) and the money leaves that day's sales; the sale shows how many were returned. A sale of today with a return can no longer be undone. No database change.
+
 ## v1.0.1 (branch gym-2026-12-18)
 
 - Fit the photo before it is saved ("Ajustar la foto"): the square of the tiles, drag to move, slider or mouse wheel to zoom; white where the photo does not reach. Opens for a chosen file and for the camera; "Ajustar foto" fits again the photo a product already has.

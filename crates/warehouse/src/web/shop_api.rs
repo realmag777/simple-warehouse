@@ -24,6 +24,7 @@ pub fn routes() -> Router<AppState> {
         )
         .route("/api/products/{id}/take", post(take_post))
         .route("/api/movements/{id}/undo", post(undo_post))
+        .route("/api/movements/{id}/return", post(return_post))
         .route("/api/history", get(history_get))
         .route("/api/admin/sellers", post(sellers_post))
         .route("/api/admin/sellers/add", post(seller_add))
@@ -147,6 +148,28 @@ async fn undo_post(State(state): State<AppState>, Path(id): Path<i64>) -> ApiRes
         let moved = shop::undo(&tx, id, today(), &now_string())?;
         tx.commit()?;
         log::info!("movement {id} undone");
+        Ok(Json(json!(moved)))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct ReturnBody {
+    units: i64,
+    /// A seller's or the administrator's password.
+    #[serde(default)]
+    password: String,
+}
+
+/// A return of units of an earlier sale: back into stock.
+async fn return_post(State(state): State<AppState>, Path(id): Path<i64>, Json(body): Json<ReturnBody>) -> ApiResult<Json<Value>> {
+    blocking(move || {
+        let mut conn = state.db.lock();
+        let seller = sellers::signer(&conn, "sale", &body.password)?;
+        let tx = conn.transaction()?;
+        let moved = shop::give_back(&tx, id, body.units, &seller, today(), &now_string())?;
+        tx.commit()?;
+        log::info!("return of {} units of sale {id} by {seller}", moved.units);
         Ok(Json(json!(moved)))
     })
     .await

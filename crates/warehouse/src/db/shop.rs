@@ -247,6 +247,10 @@ pub fn undo(conn: &Connection, movement_id: i64, today: NaiveDate, now: &str) ->
     if !matches!(kind.as_str(), "sale" | "own_use") || reverses.is_some() || reversed_by.is_some() || date != today.to_string() {
         return Err(ApiError::conflict("error.cannot_undo"));
     }
+    // A sale with units already given back is not undone: return the rest.
+    if returned_units(conn, movement_id)? != 0 {
+        return Err(ApiError::conflict("error.cannot_undo"));
+    }
     conn.execute(
         "INSERT INTO movements(at, date, kind, product_id, qty, price_cents, reverses, person, seller)
          SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, person, seller FROM movements WHERE id = ?7",
@@ -256,6 +260,51 @@ pub fn undo(conn: &Connection, movement_id: i64, today: NaiveDate, now: &str) ->
     conn.execute("UPDATE movements SET reversed_by = ?1 WHERE id = ?2", params![id, movement_id])?;
     let stock = product(conn, product_id)?.stock;
     Ok(Moved { id, product_id, kind, units: qty.abs(), price_cents: price, stock })
+}
+
+/// Units of a sale already given back (returns that were not undone).
+fn returned_units(conn: &Connection, sale_id: i64) -> rusqlite::Result<i64> {
+    conn.query_row(
+        "SELECT coalesce(sum(r.qty), 0) FROM movements r JOIN movements s ON s.id = r.reverses
+         WHERE r.reverses = ?1 AND r.id IS NOT s.reversed_by",
+        [sale_id],
+        |r| r.get(0),
+    )
+}
+
+/// A return (devolución): units of an earlier sale, of any day, come back
+/// into stock. It is a movement of kind `sale` with the opposite quantity
+/// that points to the sale (`reverses`) but, unlike an undo, does not mark
+/// the sale as undone: the sale stays on its day and the return counts on
+/// the day it is made, at the price of the sale, so the money given back
+/// leaves that day's sales. A sale may be returned in parts, never more
+/// than was sold. `seller` is who signed the return.
+pub fn give_back(conn: &Connection, sale_id: i64, units: i64, seller: &str, today: NaiveDate, now: &str) -> Result<Moved> {
+    let found: Option<(String, i64, i64, i64, Option<i64>, Option<i64>)> = conn
+        .query_row(
+            "SELECT kind, product_id, qty, price_cents, reverses, reversed_by FROM movements WHERE id = ?1",
+            [sale_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+        )
+        .optional()?;
+    let Some((kind, product_id, qty, price, reverses, reversed_by)) = found else {
+        return Err(ApiError::not_found("error.not_found"));
+    };
+    if kind != "sale" || qty >= 0 || reverses.is_some() || reversed_by.is_some() {
+        return Err(ApiError::conflict("error.cannot_return"));
+    }
+    let left = -qty - returned_units(conn, sale_id)?;
+    if units < 1 || units > left {
+        return Err(ApiError::conflict("error.return_too_many"));
+    }
+    conn.execute(
+        "INSERT INTO movements(at, date, kind, product_id, qty, price_cents, reverses, person, seller)
+         SELECT ?1, ?2, 'sale', ?3, ?4, ?5, ?6, person, ?7 FROM movements WHERE id = ?6",
+        params![now, today.to_string(), product_id, units, price, sale_id, seller],
+    )?;
+    let id = conn.last_insert_rowid();
+    let stock = product(conn, product_id)?.stock;
+    Ok(Moved { id, product_id, kind: "return".to_string(), units, price_cents: price, stock })
 }
 
 /// Sales of a day in cents and units (undone sales and their undoing cancel out).
@@ -301,6 +350,10 @@ pub struct Entry {
     pub seller: String,
     /// Undone from the confirmation; listed, but left out of every total.
     pub undone: bool,
+    /// A return: the sale it gives back (its units and amount are negative).
+    pub return_of: Option<i64>,
+    /// For a sale: units already given back.
+    pub returned: i64,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -362,9 +415,12 @@ pub fn history(conn: &Connection, q: &HistoryQuery) -> Result<History> {
     }
     let mut stmt = conn.prepare(
         "SELECT m.id, m.date, m.at, m.kind, m.product_id, p.name, p.photo_version, -m.qty, m.price_cents, m.person,
-                m.reversed_by IS NOT NULL, m.seller
+                m.reversed_by IS NOT NULL, m.seller, m.reverses,
+                (SELECT coalesce(sum(r.qty), 0) FROM movements r WHERE r.reverses = m.id AND r.id IS NOT m.reversed_by)
          FROM movements m JOIN products p ON p.id = m.product_id
-         WHERE m.kind IN ('sale', 'own_use') AND m.reverses IS NULL AND m.date BETWEEN ?1 AND ?2
+         WHERE m.kind IN ('sale', 'own_use') AND m.date BETWEEN ?1 AND ?2
+           -- an undo is not listed (its sale is shown undone); a return is
+           AND (m.reverses IS NULL OR m.id IS NOT (SELECT o.reversed_by FROM movements o WHERE o.id = m.reverses))
            AND (?3 = '' OR m.kind = ?3)
            AND (?4 = '' OR (?4 = '-' AND m.seller = '') OR m.seller = ?4)
          ORDER BY m.at DESC, m.id DESC",
@@ -388,6 +444,8 @@ pub fn history(conn: &Connection, q: &HistoryQuery) -> Result<History> {
                 person: r.get(9)?,
                 seller: r.get(11)?,
                 undone: r.get(10)?,
+                return_of: r.get(12)?,
+                returned: r.get(13)?,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
@@ -489,6 +547,49 @@ mod tests {
         remove(&conn, water, NOW).unwrap();
         assert!(products(&conn).unwrap().is_empty());
         assert_eq!(take(&conn, water, "sale", 1, "", "", day(), NOW).unwrap_err().message, "error.product_removed");
+    }
+
+    #[test]
+    fn a_return_puts_units_back_and_counts_on_its_own_day() {
+        let db = Db::memory();
+        let conn = db.lock();
+        let water = create(&conn, &input("Agua", 150, "", Some(10)), day(), NOW).unwrap();
+        let yesterday = day().pred_opt().unwrap();
+        let sale = take(&conn, water, "sale", 3, "", "Marta", yesterday, "2026-12-16T18:00:00").unwrap();
+        assert_eq!(sale.stock, 7);
+        // Two of three back today: stock up, today's sales down, yesterday's unchanged.
+        let back = give_back(&conn, sale.id, 2, "Dani", day(), NOW).unwrap();
+        assert_eq!((back.stock, back.units, back.kind.as_str()), (9, 2, "return"));
+        assert_eq!(sales_of_day(&conn, day()).unwrap(), (-300, -2));
+        assert_eq!(sales_of_day(&conn, yesterday).unwrap(), (450, 3));
+        // Never more than was sold; the rest can still come back.
+        assert_eq!(give_back(&conn, sale.id, 2, "Dani", day(), NOW).unwrap_err().message, "error.return_too_many");
+        assert_eq!(give_back(&conn, sale.id, 0, "Dani", day(), NOW).unwrap_err().message, "error.return_too_many");
+        // A return is not returned, an own use is not returned.
+        assert_eq!(give_back(&conn, back.id, 1, "Dani", day(), NOW).unwrap_err().message, "error.cannot_return");
+        let own = take(&conn, water, "own_use", 1, "", "Admin", day(), NOW).unwrap();
+        assert_eq!(give_back(&conn, own.id, 1, "Admin", day(), NOW).unwrap_err().message, "error.cannot_return");
+
+        // Statistics: the sale on its day with 2 returned, the return today, negative.
+        let q = |from: NaiveDate| HistoryQuery { from: from.to_string(), to: day().to_string(), kind: "sale".into(), seller: String::new() };
+        let h = history(&conn, &q(yesterday)).unwrap();
+        assert_eq!(h.entries.len(), 2);
+        let ret = &h.entries[0];
+        assert_eq!((ret.return_of, ret.units, ret.amount_cents, ret.seller.as_str()), (Some(sale.id), -2, -300, "Dani"));
+        let orig = &h.entries[1];
+        assert_eq!((orig.return_of, orig.returned, orig.undone), (None, 2, false));
+        assert_eq!((h.totals.sales_units, h.totals.sales_cents), (1, 150), "net of the return");
+
+        // A sale of today with a return cannot be undone any more; one without can.
+        let today_sale = take(&conn, water, "sale", 2, "", "Marta", day(), NOW).unwrap();
+        give_back(&conn, today_sale.id, 1, "Marta", day(), NOW).unwrap();
+        assert_eq!(undo(&conn, today_sale.id, day(), NOW).unwrap_err().message, "error.cannot_undo");
+        // A return is not undone (sell again instead); an undone sale is not returned.
+        let r2 = give_back(&conn, sale.id, 1, "Dani", day(), NOW).unwrap();
+        undo(&conn, r2.id, day(), NOW).unwrap_err();
+        let undone_sale = take(&conn, water, "sale", 1, "", "Marta", day(), NOW).unwrap();
+        undo(&conn, undone_sale.id, day(), NOW).unwrap();
+        assert_eq!(give_back(&conn, undone_sale.id, 1, "Marta", day(), NOW).unwrap_err().message, "error.cannot_return");
     }
 
     #[test]

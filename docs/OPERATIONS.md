@@ -30,6 +30,12 @@ If the members program already has a shared folder for its own updates, use the 
 - Optional zip password (AES-256, `backup.password` in `settings.json`). Without it nobody can open the copies, so write it down.
 - Restore: the simple catalogue has no screen for it yet. Close the program and copy `tienda.db` (and the photos into `fotos\`) out of the zip into `C:\Almacen\data\`. The code of the checked restore of the complete version is kept for support.
 
+## Daily JSON copy
+
+- `backups\tienda-YYYY-MM-DD.json` next to the exe: every table of the database with every row, plain JSON readable without the program.
+- Made once a day, the first time the program starts that day (left running past midnight: at the next hourly check). A file already made is never rewritten; old files are not deleted.
+- Independent of the zip copies above; the demo makes none.
+
 ## Demo
 
 `almacen.exe --seed-demo` makes `data-demo\` with a fictional shop of 28 products with photos and a morning of sales; `almacen.exe --demo` opens it with the badge "DEMO". The demo never registers itself to start with Windows and is not backed up automatically.

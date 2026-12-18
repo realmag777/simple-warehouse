@@ -13,6 +13,7 @@ Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a t
 - "¿Para quién?" removed from the product card; statistics by seller (filter, "Por vendedor", "Vendedor" column) instead of by customer.
 - The browser no longer offers to save passwords or suggests earlier entries.
 - Product photo from the laptop camera ("Hacer foto con la cámara"), as in the members program.
+- Daily JSON copy of the whole database in `backups\tienda-YYYY-MM-DD.json`, made at the first start of the day.
 
 ## shop-v0.4 (branch master2)
 

@@ -147,3 +147,8 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 ## Photos with the laptop camera (gym-2026-12-18)
 
 - **"Hacer foto con la cámara" on the product form**, done as in the members program (Sparta): the browser's camera (`getUserMedia`, allowed on `127.0.0.1`), a live picture, "Hacer foto", then "Usar foto" or "Repetir". The shot is a JPEG sent like a chosen file, so the server reduces and stores it the same way. The camera opens over the form, so what was typed stays. Chrome asks once for the camera.
+
+## Production folder and daily JSON copy (gym-2026-12-18)
+
+- **At the club the program runs from `C:\almacen-production`** (exe, `settings.json`, `data\tienda.db`, `backups\`). Its database starts empty and is changed only through a migration, when the owner asks for a new field; nobody edits it by hand and the demo never touches it.
+- **A JSON copy of the whole database each day**, in `backups\` of the program folder, asked by the owner: made the first time the program starts that day (the computer is off at night). Generic (every table, every column), so a new field appears in it without changing the copy. Old files are kept; they are small.

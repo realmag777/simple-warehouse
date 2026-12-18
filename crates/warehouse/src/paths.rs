@@ -8,6 +8,7 @@
 //! fotos\                   product photos      (data-demo\fotos with --demo)
 //! documentos\              PDFs by kind/year   (data-demo\documentos with --demo)
 //! copias\                  local backups       (data-demo\copias with --demo)
+//! backups\                 daily JSON copy of the database (data-demo\backups with --demo, unused)
 //! logs\almacen.log
 //! actualizar\              drop a new almacen.exe here to update
 //! antes-de-actualizar\     previous exe + database per update
@@ -25,6 +26,8 @@ pub struct Paths {
     pub photos: PathBuf,
     pub docs: PathBuf,
     pub backups: PathBuf,
+    /// Daily JSON copies (`jsondump`).
+    pub json_backups: PathBuf,
     pub logs: PathBuf,
 }
 
@@ -49,7 +52,9 @@ impl Paths {
         } else {
             (base.join("data"), base.join("fotos"), base.join("documentos"), base.join("copias"))
         };
+        let json_backups = if demo { data.join("backups") } else { base.join("backups") };
         Paths {
+            json_backups,
             settings: base.join("settings.json"),
             db: data.join("tienda.db"),
             data,
@@ -83,6 +88,8 @@ mod tests {
         assert!(demo.photos.starts_with(&demo.data));
         assert!(demo.docs.starts_with(&demo.data));
         assert!(demo.backups.starts_with(&demo.data));
+        assert_eq!(real.json_backups, PathBuf::from("C:\\Almacen\\backups"));
+        assert!(demo.json_backups.starts_with(&demo.data));
         // Settings and logs are shared.
         assert_eq!(real.settings, demo.settings);
         assert_eq!(real.logs, demo.logs);

@@ -9,6 +9,7 @@ mod app;
 mod backup;
 mod db;
 mod i18n;
+mod jsondump;
 mod logger;
 mod logo;
 mod media;
@@ -182,6 +183,7 @@ fn main() {
         log::info!("listening on http://{address}");
 
         tokio::spawn(backup::scheduler(state.clone()));
+        tokio::spawn(jsondump::scheduler(state.clone()));
         if !state.demo {
             selfupdate::ensure_drop_dir(&state.paths.base);
             tokio::spawn(selfupdate::watcher(state.clone()));

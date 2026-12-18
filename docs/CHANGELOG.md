@@ -5,7 +5,7 @@ Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a t
 ## Unreleased (branch gym-2026-12-18)
 
 - A product just added shows first in the catalogue, newest on top, until the window is reloaded.
-- Top bar: version and "[desarrollado por botoscope.com]" after the club name.
+- Window title: "Sparta Club v0.0.1 [desarrollado por botoscope.com]".
 - A sold-out product cannot be sold (nor more units than are left).
 - Sellers: a sale is signed with a seller's password, own use with the administrator's (`2007v` until changed). "Ajustes" (administrator password): add, rename, new password, remove sellers; change the administrator password. Statistics show who sold.
 - Database version 3: `sellers`, `movements.seller`. Demo seller Marta, password 1234.

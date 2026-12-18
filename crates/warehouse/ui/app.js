@@ -482,9 +482,9 @@ async function start() {
   S.dict = S.boot.dict || {};
   document.documentElement.lang = S.boot.language || 'es';
   moneyFormat = new Intl.NumberFormat('es-ES', { style: 'currency', currency: S.boot.currency || 'EUR', useGrouping: 'always' });
-  document.title = t('app.title') + ' · ' + S.boot.club_name;
+  // The window's title bar: club, version and developer.
+  document.title = S.boot.club_name + ' v' + S.boot.version + ' [' + t('app.credit') + ']';
   $('clubName').textContent = S.boot.club_name;
-  $('appVersion').textContent = 'v' + S.boot.version + ' [' + t('app.credit') + ']';
   $('demoBadge').hidden = !S.boot.demo;
   $('demoBadge').textContent = t('app.demo');
   $('search').placeholder = t('shop.search');

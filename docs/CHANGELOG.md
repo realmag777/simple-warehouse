@@ -6,6 +6,10 @@ Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a t
 
 - A product just added shows first in the catalogue, newest on top, until the window is reloaded.
 - Top bar: version and "[desarrollado por botoscope.com]" after the club name.
+- A sold-out product cannot be sold (nor more units than are left).
+- Sellers: a sale is signed with a seller's password, own use with the administrator's (`2007v` until changed). "Ajustes" (administrator password): add, rename, new password, remove sellers; change the administrator password. Statistics show who sold.
+- Database version 3: `sellers`, `movements.seller`. Demo seller Marta, password 1234.
+- Fixed: an error message no longer ends in "null".
 
 ## shop-v0.4 (branch master2)
 

@@ -10,6 +10,7 @@ use rusqlite::{Connection, OptionalExtension};
 
 
 
+pub mod sellers;
 pub mod shop;
 pub(crate) mod schema;
 

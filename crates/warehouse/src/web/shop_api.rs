@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 
 use super::{blocking, ApiError, ApiResult};
 use crate::app::{now_string, today, AppState};
-use crate::db::shop;
+use crate::db::{sellers, shop};
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -25,6 +25,11 @@ pub fn routes() -> Router<AppState> {
         .route("/api/products/{id}/take", post(take_post))
         .route("/api/movements/{id}/undo", post(undo_post))
         .route("/api/history", get(history_get))
+        .route("/api/admin/sellers", post(sellers_post))
+        .route("/api/admin/sellers/add", post(seller_add))
+        .route("/api/admin/sellers/{id}", post(seller_update))
+        .route("/api/admin/sellers/{id}/remove", post(seller_remove))
+        .route("/api/admin/password", post(admin_password))
 }
 
 /// Everything the catalogue screen draws: products, supplier names, today's sales.
@@ -119,12 +124,17 @@ struct TakeBody {
     /// For whom: the customer, or who took it (optional).
     #[serde(default)]
     person: String,
+    /// A seller's password for a sale, the administrator's for own use.
+    #[serde(default)]
+    password: String,
 }
 
 async fn take_post(State(state): State<AppState>, Path(id): Path<i64>, Json(body): Json<TakeBody>) -> ApiResult<Json<Value>> {
     blocking(move || {
-        let moved = shop::take(&state.db.lock(), id, &body.kind, body.units, &body.person, today(), &now_string())?;
-        log::info!("{} of {} units of product {id}", moved.kind, moved.units);
+        let conn = state.db.lock();
+        let seller = sellers::signer(&conn, &body.kind, &body.password)?;
+        let moved = shop::take(&conn, id, &body.kind, body.units, &body.person, &seller, today(), &now_string())?;
+        log::info!("{} of {} units of product {id} by {seller}", moved.kind, moved.units);
         Ok(Json(json!(moved)))
     })
     .await
@@ -145,4 +155,75 @@ async fn undo_post(State(state): State<AppState>, Path(id): Path<i64>) -> ApiRes
 /// Statistics: who got what and when in a period.
 async fn history_get(State(state): State<AppState>, Query(q): Query<shop::HistoryQuery>) -> ApiResult<Json<Value>> {
     blocking(move || Ok(Json(json!(shop::history(&state.db.lock(), &q)?)))).await
+}
+
+// ------------------------------------------------- Ajustes: sellers (admin)
+
+/// Every "Ajustes" call carries the administrator password.
+#[derive(Deserialize)]
+struct AdminBody {
+    admin: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    password: String,
+}
+
+fn seller_list(conn: &rusqlite::Connection) -> ApiResult<Json<Value>> {
+    Ok(Json(json!({ "sellers": sellers::list(conn)? })))
+}
+
+/// Check the administrator password and list the sellers.
+async fn sellers_post(State(state): State<AppState>, Json(body): Json<AdminBody>) -> ApiResult<Json<Value>> {
+    blocking(move || {
+        let conn = state.db.lock();
+        sellers::require_admin(&conn, &body.admin)?;
+        seller_list(&conn)
+    })
+    .await
+}
+
+async fn seller_add(State(state): State<AppState>, Json(body): Json<AdminBody>) -> ApiResult<Json<Value>> {
+    blocking(move || {
+        let conn = state.db.lock();
+        sellers::require_admin(&conn, &body.admin)?;
+        let id = sellers::add(&conn, &body.name, &body.password, &now_string())?;
+        log::info!("seller {id} added");
+        seller_list(&conn)
+    })
+    .await
+}
+
+async fn seller_update(State(state): State<AppState>, Path(id): Path<i64>, Json(body): Json<AdminBody>) -> ApiResult<Json<Value>> {
+    blocking(move || {
+        let conn = state.db.lock();
+        sellers::require_admin(&conn, &body.admin)?;
+        sellers::update(&conn, id, &body.name, &body.password, &now_string())?;
+        log::info!("seller {id} changed");
+        seller_list(&conn)
+    })
+    .await
+}
+
+async fn seller_remove(State(state): State<AppState>, Path(id): Path<i64>, Json(body): Json<AdminBody>) -> ApiResult<Json<Value>> {
+    blocking(move || {
+        let conn = state.db.lock();
+        sellers::require_admin(&conn, &body.admin)?;
+        sellers::remove(&conn, id, &now_string())?;
+        log::info!("seller {id} removed");
+        seller_list(&conn)
+    })
+    .await
+}
+
+/// A new administrator password (`password`), signed with the current one.
+async fn admin_password(State(state): State<AppState>, Json(body): Json<AdminBody>) -> ApiResult<Json<Value>> {
+    blocking(move || {
+        let conn = state.db.lock();
+        sellers::require_admin(&conn, &body.admin)?;
+        sellers::set_admin_password(&conn, &body.password)?;
+        log::info!("administrator password changed");
+        Ok(Json(json!({ "ok": true })))
+    })
+    .await
 }

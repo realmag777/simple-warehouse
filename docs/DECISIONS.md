@@ -127,3 +127,13 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 
 - **A product just added goes to the very top** and stays there, newest first, until the window is reloaded; then it takes its place by name. Asked by the owner so a new product is in sight right away. Kept in the page only (nothing stored), so the catalogue is still by name.
 - **The top bar shows the version and the developer**: `v0.0.1 [desarrollado por botoscope.com]` after the club name, asked by the owner. The text is `app.credit` in `es.json` / `en.json`.
+
+## Sellers and passwords (gym-2026-12-18)
+
+- **A sold-out product cannot be sold**, and no more units than are left: the sale button is grey ("Agotado") and the server refuses it too (`error.out_of_stock`). Own use may still take the stock below zero (the shelf is right, the number is corrected on the product).
+- **Only sellers sell.** Each sale is signed with a seller's password typed on the product card; the password alone says who sells, so two people can never share one. The administrator password also sells.
+- **Own use needs the administrator password** (`2007v` until it is changed in Ajustes), as the owner asked.
+- **Ajustes** (top bar) opens with the administrator password: add a seller (name and password), change a seller's name or password, remove a seller (what they sold keeps their name), change the administrator password.
+- **Only a SHA-256 hash of each password is stored** (table `sellers`, database version 3; the administrator's in `meta` once changed). The database stays plain SQLite. A forgotten administrator password: delete the `admin_password_hash` row of `meta` with any SQLite tool and the built-in one works again.
+- **Every movement keeps who signed it** (`movements.seller`), shown in the statistics as "Vendedor".
+- The demo shop has one seller, Marta, password `1234`.

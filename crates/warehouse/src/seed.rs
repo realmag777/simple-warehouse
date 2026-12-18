@@ -86,9 +86,12 @@ pub fn seed(conn: &mut Connection, today: NaiveDate, photos_dir: &Path) -> Resul
         (2, "own_use", 1, "Álex", 0, 12, 20),
         (18, "sale", 1, "", 0, 12, 45),
     ];
+    // One demo seller (password 1234) sells; own use is signed by the administrator.
+    crate::db::sellers::add(&tx, "Marta", "1234", &at(8, 0))?;
     for (index, kind, units, person, days_ago, hour, minute) in moves {
         let day = today - chrono::Duration::days(days_ago);
-        shop::take(&tx, ids[index], kind, units, person, day, &format!("{}T{:02}:{:02}:00", day, hour, minute))?;
+        let seller = if kind == "sale" { "Marta" } else { crate::db::sellers::ADMIN_NAME };
+        shop::take(&tx, ids[index], kind, units, person, seller, day, &format!("{}T{:02}:{:02}:00", day, hour, minute))?;
     }
     tx.commit()?;
     Ok(ids.len())

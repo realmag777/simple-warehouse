@@ -17,7 +17,7 @@ type Migration = fn(&Transaction) -> rusqlite::Result<()>;
 const BASELINE_VERSION: i64 = 1;
 
 /// Changes made after the baseline; the first one brings version 2.
-const MIGRATIONS: &[Migration] = &[who];
+const MIGRATIONS: &[Migration] = &[who, sellers];
 
 /// Version 2: who a sale went to or who took a product for own use, as the
 /// name typed or picked at the counter (empty = not said). Names are plain
@@ -26,6 +26,25 @@ fn who(tx: &Transaction) -> rusqlite::Result<()> {
     tx.execute_batch(
         "ALTER TABLE movements ADD COLUMN person TEXT NOT NULL DEFAULT '';
          CREATE INDEX movements_person ON movements(person);",
+    )
+}
+
+/// Version 3: the sellers, who sign a sale with their password, and on
+/// every movement the name of who signed it (empty for older movements).
+/// Only a hash of each password is kept; the administrator password is
+/// in `meta` once it has been changed (until then the built-in one).
+fn sellers(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE TABLE sellers (
+             id         INTEGER PRIMARY KEY AUTOINCREMENT,
+             name       TEXT NOT NULL,
+             pass_hash  TEXT NOT NULL,
+             active     INTEGER NOT NULL DEFAULT 1,
+             created_at TEXT NOT NULL,
+             updated_at TEXT NOT NULL
+         );
+         CREATE UNIQUE INDEX sellers_pass ON sellers(pass_hash) WHERE active = 1;
+         ALTER TABLE movements ADD COLUMN seller TEXT NOT NULL DEFAULT '';",
     )
 }
 

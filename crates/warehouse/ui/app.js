@@ -61,7 +61,7 @@ let toastTimer = null;
 function toast(text, { error = false, action = null } = {}) {
   const el = $('toast');
   el.className = 'toast' + (error ? ' error' : '');
-  el.replaceChildren(h('span', null, text), action ? h('button', { type: 'button', onclick: () => { hideToast(); action.run(); } }, action.label) : null);
+  el.replaceChildren(h('span', null, text), ...(action ? [h('button', { type: 'button', onclick: () => { hideToast(); action.run(); } }, action.label)] : []));
   el.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hideToast, action ? 10000 : 3500);
@@ -219,19 +219,85 @@ function openStats() {
         data.entries.length
           ? h('table', { class: 'tbl' },
             h('thead', null, h('tr', null, h('th', null, t('stats.when')), h('th', null, t('stats.product')), h('th', null, t('stats.what')),
-              h('th', { class: 'num' }, t('stats.units_col')), h('th', { class: 'num' }, t('stats.amount')), h('th', null, t('stats.whom')))),
+              h('th', { class: 'num' }, t('stats.units_col')), h('th', { class: 'num' }, t('stats.amount')), h('th', null, t('stats.whom')), h('th', null, t('stats.seller')))),
             h('tbody', null, data.entries.map((e) => h('tr', { class: e.undone ? 'undone' : '' },
               h('td', { class: 'nowrap' }, statDate(e.date) + ' ' + e.time),
               h('td', null, h('span', { class: 'prod' }, picture({ id: e.product_id, name: e.product, photo_version: e.photo_version }, 'mini'), e.product)),
               h('td', null, kindBadge(e.kind), e.undone ? h('span', { class: 'muted small' }, ' ' + t('stats.undone')) : null),
               h('td', { class: 'num' }, String(e.units)),
               h('td', { class: 'num' }, money(e.amount_cents)),
-              h('td', { class: e.person ? '' : 'muted' }, e.person || '—')))))
+              h('td', { class: e.person ? '' : 'muted' }, e.person || '—'),
+              h('td', { class: e.seller ? '' : 'muted' }, e.seller || '—')))))
           : h('p', { class: 'muted empty-note' }, t('stats.empty')),
         data.more ? h('p', { class: 'muted small' }, t('stats.more')) : null));
   };
   openModal(h('div', { class: 'stats' }, h('h2', null, t('stats.title')), body), 'wide');
   draw();
+}
+
+// ------------------------------------------------------- Ajustes (admin)
+
+// The administrator password opens the list of sellers: add, rename, new
+// password, remove; and a new administrator password. The password is kept
+// only while this window is open.
+function openAdmin() {
+  let admin = '';
+  const body = h('div', { class: 'admin-body' });
+  const call = (url, extra) => api('POST', url, Object.assign({ admin }, extra || {}));
+
+  const login = () => {
+    const pw = h('input', { type: 'password', class: 'pass-input', autocomplete: 'new-password', placeholder: t('admin.admin_password') });
+    const enter = async () => {
+      try { const data = await api('POST', '/api/admin/sellers', { admin: pw.value }); admin = pw.value; draw(data.sellers); }
+      catch (err) { pw.value = ''; pw.classList.add('invalid'); pw.focus(); showError(err); }
+    };
+    pw.addEventListener('keydown', (e) => { if (e.key === 'Enter') enter(); });
+    body.replaceChildren(h('p', { class: 'muted' }, t('admin.enter_text')), pw,
+      h('div', { class: 'form-actions' }, h('button', { class: 'btn primary', type: 'button', onclick: enter }, t('admin.enter'))));
+    setTimeout(() => pw.focus(), 0);
+  };
+
+  const draw = (sellers) => {
+    const rows = sellers.map((s) => {
+      const name = h('input', { type: 'text', maxlength: '40', value: s.name });
+      const pw = h('input', { type: 'password', autocomplete: 'new-password', placeholder: t('admin.new_password') });
+      const save = async () => {
+        try { draw((await call('/api/admin/sellers/' + s.id, { name: name.value, password: pw.value })).sellers); toast(t('admin.saved')); }
+        catch (err) { showError(err); }
+      };
+      const remove = async () => {
+        if (!window.confirm(t('admin.remove_confirm', { name: s.name }))) return;
+        try { draw((await call('/api/admin/sellers/' + s.id + '/remove')).sellers); toast(t('admin.removed')); }
+        catch (err) { showError(err); }
+      };
+      return h('div', { class: 'seller-row' }, name, pw,
+        h('button', { class: 'btn', type: 'button', onclick: save }, t('admin.save')),
+        h('button', { class: 'btn danger', type: 'button', onclick: remove }, t('admin.remove')));
+    });
+    const newName = h('input', { type: 'text', maxlength: '40', placeholder: t('admin.name') });
+    const newPw = h('input', { type: 'password', autocomplete: 'new-password', placeholder: t('admin.password') });
+    const add = async () => {
+      try { draw((await call('/api/admin/sellers/add', { name: newName.value, password: newPw.value })).sellers); toast(t('admin.added')); }
+      catch (err) { showError(err); }
+    };
+    const own1 = h('input', { type: 'password', autocomplete: 'new-password', placeholder: t('admin.new_admin_password') });
+    const own2 = h('input', { type: 'password', autocomplete: 'new-password', placeholder: t('admin.repeat') });
+    const changeOwn = async () => {
+      if (own1.value !== own2.value) { toast(t('admin.mismatch'), { error: true }); return; }
+      try { await call('/api/admin/password', { password: own1.value }); admin = own1.value; own1.value = ''; own2.value = ''; toast(t('admin.changed')); }
+      catch (err) { showError(err); }
+    };
+    body.replaceChildren(
+      h('h3', null, t('admin.sellers')),
+      rows.length ? h('div', { class: 'seller-list' }, rows) : h('p', { class: 'muted' }, t('admin.none')),
+      h('h3', null, t('admin.add')),
+      h('div', { class: 'seller-row' }, newName, newPw, h('button', { class: 'btn primary', type: 'button', onclick: add }, t('admin.add_btn'))),
+      h('h3', null, t('admin.change_own')),
+      h('div', { class: 'seller-row' }, own1, own2, h('button', { class: 'btn', type: 'button', onclick: changeOwn }, t('admin.change_btn'))));
+  };
+
+  openModal(h('div', { class: 'admin' }, h('h2', null, t('admin.title')), body), 'wide');
+  login();
 }
 
 // ----------------------------------------------------------------- modals
@@ -280,12 +346,18 @@ function openProduct(id) {
   };
   drawWho();
   const n = h('span', { class: 'n' }, '1');
-  const sell = h('button', { class: 'big sell', type: 'button', onclick: () => act(p, 'sale', units, person) });
+  // A sale is signed with a seller's password, own use with the administrator's.
+  const pass = h('input', { type: 'password', class: 'pass-input', autocomplete: 'new-password', placeholder: t('card.password') });
+  const sell = h('button', { class: 'big sell', type: 'button', onclick: () => act(p, 'sale', units, person, pass) });
   const setUnits = (value) => {
     units = Math.max(1, Math.min(99, value));
     n.textContent = String(units);
-    sell.textContent = t('card.sell', { m: money(units * p.price_cents) });
+    // Sold out, or more than is left: no sale.
+    if (p.stock <= 0) { sell.disabled = true; sell.textContent = t('card.sold_out'); }
+    else if (units > p.stock) { sell.disabled = true; sell.textContent = t('card.only_left', { n: p.stock }); }
+    else { sell.disabled = false; sell.textContent = t('card.sell', { m: money(units * p.price_cents) }); }
   };
+  pass.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !sell.disabled) sell.click(); });
   setUnits(1);
   openModal(h('div', { class: 'card' },
     picture(p),
@@ -301,23 +373,25 @@ function openProduct(id) {
         n,
         h('button', { type: 'button', onclick: () => setUnits(units + 1) }, '+')),
       whoBox,
+      pass,
       sell,
-      h('button', { class: 'big own', type: 'button', onclick: () => act(p, 'own_use', units, person) }, t('card.own_use')),
+      h('button', { class: 'big own', type: 'button', onclick: () => act(p, 'own_use', units, person, pass) }, t('card.own_use')),
       h('div', { class: 'hint' }, t('card.own_use_hint')),
       h('button', { class: 'link', type: 'button', onclick: () => openForm(p) }, t('card.edit')))));
-  setTimeout(() => sell.focus(), 0);
+  setTimeout(() => pass.focus(), 0);
 }
 
-async function act(p, kind, units, person) {
+async function act(p, kind, units, person, pass) {
+  if (!pass.value) { pass.classList.add('invalid'); pass.focus(); toast(t(kind === 'sale' ? 'card.password_needed' : 'card.admin_needed'), { error: true }); return; }
   try {
-    const moved = await api('POST', '/api/products/' + p.id + '/take', { kind, units, person: person || '' });
+    const moved = await api('POST', '/api/products/' + p.id + '/take', { kind, units, person: person || '', password: pass.value });
     closeModal();
     await loadCatalog();
     const text = (kind === 'sale'
       ? t('done.sale', { n: units, name: p.name, m: money(units * p.price_cents) })
       : t('done.own_use', { n: units, name: p.name })) + (person ? ' ' + t('done.to', { name: person }) : '');
     toast(text, { action: { label: t('done.undo'), run: () => undo(moved.id) } });
-  } catch (err) { showError(err); }
+  } catch (err) { pass.value = ''; pass.classList.add('invalid'); pass.focus(); showError(err); }
 }
 
 async function undo(movementId) {
@@ -425,6 +499,8 @@ async function start() {
   $('addBtn').addEventListener('click', () => openForm(null));
   $('statsBtn').textContent = t('stats.open');
   $('statsBtn').addEventListener('click', openStats);
+  $('adminBtn').textContent = t('admin.open');
+  $('adminBtn').addEventListener('click', openAdmin);
   $('todaySales').addEventListener('click', openStats);
   $('search').addEventListener('input', (e) => { S.query = e.target.value; renderCatalog(); });
   $('search').addEventListener('keydown', (e) => {

@@ -183,9 +183,13 @@ pub struct Moved {
 }
 
 /// Sell units of a product, or take them for own use (no sale), optionally
-/// saying for whom (the customer, or who took it). The stock may go below
-/// zero: the shelf is right, the number is corrected on the product.
-pub fn take(conn: &Connection, product_id: i64, kind: &str, units: i64, person: &str, today: NaiveDate, now: &str) -> Result<Moved> {
+/// saying for whom (the customer, or who took it). `seller` is who signed it
+/// with a password (checked by the caller, `sellers::signer`). A sale needs
+/// the units in stock: a sold-out product cannot be sold. Own use may still
+/// take the stock below zero: the shelf is right, the number is corrected on
+/// the product.
+#[allow(clippy::too_many_arguments)]
+pub fn take(conn: &Connection, product_id: i64, kind: &str, units: i64, person: &str, seller: &str, today: NaiveDate, now: &str) -> Result<Moved> {
     if !matches!(kind, "sale" | "own_use") {
         return Err(bad("error.kind_unknown"));
     }
@@ -196,10 +200,13 @@ pub fn take(conn: &Connection, product_id: i64, kind: &str, units: i64, person: 
     if !p.active {
         return Err(ApiError::conflict("error.product_removed"));
     }
+    if kind == "sale" && units > p.stock {
+        return Err(ApiError::conflict("error.out_of_stock"));
+    }
     let person = known_spelling(conn, person)?;
     // Own use keeps the sale price of the moment too: what was taken, at shop value.
     let id = record(conn, kind, product_id, -units, p.price_cents, today, now)?;
-    conn.execute("UPDATE movements SET person = ?1 WHERE id = ?2", params![person, id])?;
+    conn.execute("UPDATE movements SET person = ?1, seller = ?2 WHERE id = ?3", params![person, seller, id])?;
     Ok(Moved { id, product_id, kind: kind.to_string(), units, price_cents: p.price_cents, stock: p.stock - units })
 }
 
@@ -241,8 +248,8 @@ pub fn undo(conn: &Connection, movement_id: i64, today: NaiveDate, now: &str) ->
         return Err(ApiError::conflict("error.cannot_undo"));
     }
     conn.execute(
-        "INSERT INTO movements(at, date, kind, product_id, qty, price_cents, reverses, person)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, person FROM movements WHERE id = ?7",
+        "INSERT INTO movements(at, date, kind, product_id, qty, price_cents, reverses, person, seller)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, person, seller FROM movements WHERE id = ?7",
         params![now, today.to_string(), kind, product_id, -qty, price, movement_id],
     )?;
     let id = conn.last_insert_rowid();
@@ -289,6 +296,8 @@ pub struct Entry {
     pub price_cents: i64,
     pub amount_cents: i64,
     pub person: String,
+    /// Who signed it (seller or administrator); empty before version 3.
+    pub seller: String,
     /// Undone from the confirmation; listed, but left out of every total.
     pub undone: bool,
 }
@@ -350,7 +359,7 @@ pub fn history(conn: &Connection, q: &HistoryQuery) -> Result<History> {
     }
     let mut stmt = conn.prepare(
         "SELECT m.id, m.date, m.at, m.kind, m.product_id, p.name, p.photo_version, -m.qty, m.price_cents, m.person,
-                m.reversed_by IS NOT NULL
+                m.reversed_by IS NOT NULL, m.seller
          FROM movements m JOIN products p ON p.id = m.product_id
          WHERE m.kind IN ('sale', 'own_use') AND m.reverses IS NULL AND m.date BETWEEN ?1 AND ?2
            AND (?3 = '' OR m.kind = ?3)
@@ -374,6 +383,7 @@ pub fn history(conn: &Connection, q: &HistoryQuery) -> Result<History> {
                 price_cents: price,
                 amount_cents: units * price,
                 person: r.get(9)?,
+                seller: r.get(11)?,
                 undone: r.get(10)?,
             })
         })?
@@ -452,9 +462,9 @@ mod tests {
         let db = Db::memory();
         let conn = db.lock();
         let water = create(&conn, &input("Agua", 150, "", Some(10)), day(), NOW).unwrap();
-        let sold = take(&conn, water, "sale", 2, "", day(), NOW).unwrap();
+        let sold = take(&conn, water, "sale", 2, "", "", day(), NOW).unwrap();
         assert_eq!((sold.stock, sold.units), (8, 2));
-        let taken = take(&conn, water, "own_use", 3, "", day(), NOW).unwrap();
+        let taken = take(&conn, water, "own_use", 3, "", "", day(), NOW).unwrap();
         assert_eq!(taken.stock, 5);
         assert_eq!(sales_of_day(&conn, day()).unwrap(), (300, 2));
         // Undo the own use: stock back, sales the same; twice is refused.
@@ -466,22 +476,32 @@ mod tests {
         undo(&conn, sold.id, day(), NOW).unwrap();
         assert_eq!(sales_of_day(&conn, day()).unwrap(), (0, 0));
         // Yesterday's movements are not undone here.
-        let old = take(&conn, water, "sale", 1, "", day().pred_opt().unwrap(), NOW).unwrap();
+        let old = take(&conn, water, "sale", 1, "", "", day().pred_opt().unwrap(), NOW).unwrap();
         assert_eq!(undo(&conn, old.id, day(), NOW).unwrap_err().message, "error.cannot_undo");
         // Limits and removed products.
-        assert_eq!(take(&conn, water, "sale", 0, "", day(), NOW).unwrap_err().message, "error.qty_invalid");
-        assert_eq!(take(&conn, water, "gift", 1, "", day(), NOW).unwrap_err().message, "error.kind_unknown");
+        assert_eq!(take(&conn, water, "sale", 0, "", "", day(), NOW).unwrap_err().message, "error.qty_invalid");
+        assert_eq!(take(&conn, water, "gift", 1, "", "", day(), NOW).unwrap_err().message, "error.kind_unknown");
         remove(&conn, water, NOW).unwrap();
         assert!(products(&conn).unwrap().is_empty());
-        assert_eq!(take(&conn, water, "sale", 1, "", day(), NOW).unwrap_err().message, "error.product_removed");
+        assert_eq!(take(&conn, water, "sale", 1, "", "", day(), NOW).unwrap_err().message, "error.product_removed");
     }
 
     #[test]
-    fn stock_may_go_below_zero() {
+    fn a_sold_out_product_cannot_be_sold_but_own_use_may_go_below_zero() {
         let db = Db::memory();
         let conn = db.lock();
         let bar = create(&conn, &input("Barrita", 250, "", Some(1)), day(), NOW).unwrap();
-        assert_eq!(take(&conn, bar, "sale", 3, "", day(), NOW).unwrap().stock, -2);
+        assert_eq!(take(&conn, bar, "sale", 2, "", "", day(), NOW).unwrap_err().message, "error.out_of_stock");
+        let sold = take(&conn, bar, "sale", 1, "", "Marta", day(), NOW).unwrap();
+        assert_eq!(sold.stock, 0);
+        assert_eq!(take(&conn, bar, "sale", 1, "", "Marta", day(), NOW).unwrap_err().message, "error.out_of_stock");
+        assert_eq!(take(&conn, bar, "own_use", 2, "", "Admin", day(), NOW).unwrap().stock, -2);
+        // The seller stays on the movement and on its undoing.
+        let h = history(&conn, &HistoryQuery { from: day().to_string(), to: day().to_string(), ..Default::default() }).unwrap();
+        assert_eq!(h.entries.iter().map(|e| e.seller.as_str()).collect::<Vec<_>>(), vec!["Admin", "Marta"]);
+        undo(&conn, sold.id, day(), NOW).unwrap();
+        let seller: String = conn.query_row("SELECT seller FROM movements WHERE reverses = ?1", [sold.id], |r| r.get(0)).unwrap();
+        assert_eq!(seller, "Marta");
     }
 
     #[test]
@@ -490,13 +510,13 @@ mod tests {
         let conn = db.lock();
         let water = create(&conn, &input("Agua", 150, "", Some(50)), day(), NOW).unwrap();
         let bar = create(&conn, &input("Barrita", 250, "", Some(50)), day(), NOW).unwrap();
-        take(&conn, water, "sale", 2, "", day(), "2026-12-17T09:10:00").unwrap();
-        take(&conn, bar, "sale", 1, "Laura", day(), "2026-12-17T09:20:00").unwrap();
-        take(&conn, water, "own_use", 1, "Álex", day(), "2026-12-17T10:00:00").unwrap();
-        take(&conn, bar, "own_use", 2, " álex ", day(), "2026-12-17T11:00:00").unwrap();
-        let undone = take(&conn, bar, "own_use", 5, "Dani", day(), "2026-12-17T12:00:00").unwrap();
+        take(&conn, water, "sale", 2, "", "", day(), "2026-12-17T09:10:00").unwrap();
+        take(&conn, bar, "sale", 1, "Laura", "", day(), "2026-12-17T09:20:00").unwrap();
+        take(&conn, water, "own_use", 1, "Álex", "", day(), "2026-12-17T10:00:00").unwrap();
+        take(&conn, bar, "own_use", 2, " álex ", "", day(), "2026-12-17T11:00:00").unwrap();
+        let undone = take(&conn, bar, "own_use", 5, "Dani", "", day(), "2026-12-17T12:00:00").unwrap();
         undo(&conn, undone.id, day(), "2026-12-17T12:01:00").unwrap();
-        take(&conn, water, "sale", 1, "", day().pred_opt().unwrap(), "2026-12-16T18:00:00").unwrap();
+        take(&conn, water, "sale", 1, "", "", day().pred_opt().unwrap(), "2026-12-16T18:00:00").unwrap();
         // Names offered at the counter: most recent first, the same name once.
         assert_eq!(names(&conn).unwrap(), vec!["Dani".to_string(), "Álex".to_string(), "Laura".to_string()]);
 

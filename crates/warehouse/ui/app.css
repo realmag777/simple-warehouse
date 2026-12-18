@@ -219,3 +219,21 @@ button { font: inherit; }
 .empty-note { padding: 20px 0; }
 .stats-detail { max-height: 46vh; overflow-y: auto; }
 @media (max-width: 760px) { .stats-cols, .stats-cards { grid-template-columns: 1fr; } .stats-btn { display: none; } }
+
+/* ------------------------------------------------ password, Ajustes */
+.pass-input {
+  width: 100%; height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line);
+  font-size: 18px; background: #fff; outline: none;
+}
+.pass-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0, 122, 255, .2); }
+.pass-input.invalid { border-color: var(--red); }
+.big:disabled { background: var(--fill); color: var(--muted); box-shadow: none; cursor: not-allowed; filter: none; }
+.admin { padding: 26px 28px 28px; }
+.admin h2 { margin: 0 40px 8px 0; font-size: 22px; }
+.admin-body { display: flex; flex-direction: column; gap: 12px; }
+.admin-body h3 { margin: 12px 0 0; font-size: 15px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.admin-body .form-actions { justify-content: flex-start; }
+.seller-list { display: flex; flex-direction: column; gap: 8px; }
+.seller-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.seller-row input { flex: 1; min-width: 160px; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); font-size: 16px; }
+.seller-row .btn.danger { margin-right: 0; padding: 0 12px; }

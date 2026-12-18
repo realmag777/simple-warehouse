@@ -126,7 +126,7 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 ## New products first, version in the top bar (gym-2026-12-18)
 
 - **A product just added goes to the very top** and stays there, newest first, until the window is reloaded; then it takes its place by name. Asked by the owner so a new product is in sight right away. Kept in the page only (nothing stored), so the catalogue is still by name.
-- **The window's title bar shows club, version and developer**: `Sparta Club v0.0.1 [desarrollado por botoscope.com]` (first tried in the page's top bar; the owner wanted it in the title bar). The text is `app.credit` in `es.json` / `en.json`.
+- **The window's title bar shows club, version and developer**: `Sparta Club v1.0.0 [desarrollado por botoscope.com]` (first tried in the page's top bar; the owner wanted it in the title bar). The text is `app.credit` in `es.json` / `en.json`.
 
 ## Sellers and passwords (gym-2026-12-18)
 

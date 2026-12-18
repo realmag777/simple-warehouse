@@ -2,10 +2,12 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
-## Unreleased (branch gym-2026-12-18)
+## v1.0.0 (branch gym-2026-12-18) — the first version for the club
 
+- Version 1.0.0; from now on each build for the club raises the last number (1.0.1, 1.0.2…).
+- Unused dependency `calamine` removed.
 - A product just added shows first in the catalogue, newest on top, until the window is reloaded.
-- Window title: "Sparta Club v0.0.1 [desarrollado por botoscope.com]".
+- Window title: "Sparta Club v1.0.0 [desarrollado por botoscope.com]".
 - A sold-out product cannot be sold (nor more units than are left).
 - Sellers: a sale is signed with a seller's password, own use with the administrator's (`2007v` until changed). "Ajustes" (administrator password): add, rename, new password, remove sellers; change the administrator password. Statistics show who sold.
 - Database version 3: `sellers`, `movements.seller`. Demo seller Marta, password 1234.

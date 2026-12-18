@@ -177,5 +177,10 @@
   "camera.take": "Hacer foto",
   "camera.again": "Repetir",
   "camera.use": "Usar foto",
-  "camera.error": "No se puede abrir la cámara: {error}"
+  "camera.error": "No se puede abrir la cámara: {error}",
+  "crop.title": "Ajustar la foto",
+  "crop.hint": "Arrastre la foto para centrarla; acerque o aleje con la barra o la rueda del ratón. Así se verá en el catálogo.",
+  "crop.use": "Usar foto",
+  "crop.reset": "Volver a empezar",
+  "crop.adjust": "Ajustar foto"
 }

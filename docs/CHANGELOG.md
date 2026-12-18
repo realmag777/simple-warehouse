@@ -2,6 +2,10 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## v1.0.1 (branch gym-2026-12-18)
+
+- Fit the photo before it is saved ("Ajustar la foto"): the square of the tiles, drag to move, slider or mouse wheel to zoom; white where the photo does not reach. Opens for a chosen file and for the camera; "Ajustar foto" fits again the photo a product already has.
+
 ## v1.0.0 (branch gym-2026-12-18) — the first version for the club
 
 - Version 1.0.0; from now on each build for the club raises the last number (1.0.1, 1.0.2…).

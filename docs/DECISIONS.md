@@ -153,3 +153,7 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 - **At the club the program runs from `C:\almacen-production`** (exe, `settings.json`, `data\tienda.db`, `backups\`). Its database starts empty and is changed only through a migration, when the owner asks for a new field; nobody edits it by hand and the demo never touches it.
 - **A JSON copy of the whole database each day**, in `backups\` of the program folder, asked by the owner: made the first time the program starts that day (the computer is off at night). Generic (every table, every column), so a new field appears in it without changing the copy. Old files are kept; they are small.
 - **The port of production is in `options.json`** next to the exe (8790), asked by the owner: one small file says which address each copy of the program uses. It wins over `settings.json`.
+
+## Fitting the photo (gym-2026-12-18, v1.0.1)
+
+- **Every new photo goes through "Ajustar la foto"** before it is kept, asked by the owner (Martin): the tiles crop photos to a square, so an off-centre product looked wrong. The frame is that square; the photo can be moved so that any point of it comes to the centre, and zoomed from "whole photo visible" to four times "frame filled". The result is a 900 × 900 JPEG with white where the photo does not reach (the server still reduces it to 600). Done in the page with a canvas; nothing changes on the server.

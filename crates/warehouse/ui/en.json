@@ -177,5 +177,10 @@
   "camera.take": "Take photo",
   "camera.again": "Retake",
   "camera.use": "Use photo",
-  "camera.error": "Cannot open the camera: {error}"
+  "camera.error": "Cannot open the camera: {error}",
+  "crop.title": "Fit the photo",
+  "crop.hint": "Drag the photo to centre it; zoom with the slider or the mouse wheel. This is how the catalogue shows it.",
+  "crop.use": "Use photo",
+  "crop.reset": "Start again",
+  "crop.adjust": "Fit photo"
 }

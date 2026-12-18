@@ -396,6 +396,102 @@ async function undo(movementId) {
   } catch (err) { showError(err); }
 }
 
+// ------------------------------------------------------------ photo frame
+
+// Fit a photo to the square of the tiles before it is saved: drag it to
+// move it, the slider or the mouse wheel to bring it closer. What is inside
+// the frame is what the catalogue shows; empty space stays white.
+const FRAME_OUT = 900;
+function openCropper(blob, onDone) {
+  const url = URL.createObjectURL(blob);
+  const img = h('img', { class: 'crop-img', alt: '', draggable: 'false' });
+  const frame = h('div', { class: 'crop-frame' }, img);
+  const zoom = h('input', { type: 'range', class: 'crop-zoom', min: '0', max: '100', value: '0' });
+  const use = h('button', { class: 'btn primary', type: 'button' }, t('crop.use'));
+  const reset = h('button', { class: 'btn', type: 'button' }, t('crop.reset'));
+  const layer = h('div', { class: 'cam-layer' },
+    h('div', { class: 'cam-box crop-box' },
+      h('h2', null, t('crop.title')),
+      h('p', { class: 'muted crop-hint' }, t('crop.hint')),
+      frame,
+      h('label', { class: 'crop-zoom-row' }, h('span', null, '−'), zoom, h('span', null, '+')),
+      h('div', { class: 'form-actions' },
+        reset,
+        h('button', { class: 'btn', type: 'button', onclick: () => close() }, t('app.cancel')), use)));
+  // Image size (w, h), frame side F; scale from "whole photo visible" (fit)
+  // up to 4 × "frame filled" (cover); x, y = top-left corner in the frame.
+  let w = 0, ht = 0, F = 0, fit = 1, cover = 1, scale = 1, x = 0, y = 0;
+  // Any point of the photo can come to the centre of the frame (a product
+  // in a corner of the shot too); what is left over is white.
+  const clamp = () => {
+    x = Math.min(F / 2, Math.max(F / 2 - w * scale, x));
+    y = Math.min(F / 2, Math.max(F / 2 - ht * scale, y));
+  };
+  const draw = () => {
+    clamp();
+    img.style.width = (w * scale) + 'px';
+    img.style.height = (ht * scale) + 'px';
+    img.style.transform = `translate(${x}px, ${y}px)`;
+  };
+  const scaleFor = (v) => fit * Math.pow((cover * 4) / fit, v / 100);
+  const zoomTo = (newScale, cx, cy) => {
+    // Keep the point under (cx, cy) where it is.
+    const k = newScale / scale;
+    x = cx - (cx - x) * k;
+    y = cy - (cy - y) * k;
+    scale = newScale;
+    draw();
+  };
+  const toSlider = () => { zoom.value = String(Math.round(100 * Math.log(scale / fit) / Math.log((cover * 4) / fit))); };
+  const start = () => {
+    F = frame.clientWidth;
+    w = img.naturalWidth;
+    ht = img.naturalHeight;
+    fit = Math.min(F / w, F / ht);
+    cover = Math.max(F / w, F / ht);
+    scale = cover;
+    x = (F - w * scale) / 2;
+    y = (F - ht * scale) / 2;
+    toSlider();
+    draw();
+  };
+  zoom.addEventListener('input', () => zoomTo(scaleFor(Number(zoom.value)), F / 2, F / 2));
+  frame.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = frame.getBoundingClientRect();
+    const next = Math.min(cover * 4, Math.max(fit, scale * (e.deltaY < 0 ? 1.08 : 1 / 1.08)));
+    zoomTo(next, e.clientX - r.left, e.clientY - r.top);
+    toSlider();
+  }, { passive: false });
+  let drag = null;
+  frame.addEventListener('pointerdown', (e) => { drag = { px: e.clientX, py: e.clientY, x, y }; frame.setPointerCapture(e.pointerId); frame.classList.add('dragging'); });
+  frame.addEventListener('pointermove', (e) => { if (!drag) return; x = drag.x + e.clientX - drag.px; y = drag.y + e.clientY - drag.py; draw(); });
+  const stopDrag = () => { drag = null; frame.classList.remove('dragging'); };
+  frame.addEventListener('pointerup', stopDrag);
+  frame.addEventListener('pointercancel', stopDrag);
+  reset.addEventListener('click', () => { if (w) start(); });
+  const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  const close = () => { document.removeEventListener('keydown', onKey, true); layer.remove(); URL.revokeObjectURL(url); };
+  use.addEventListener('click', () => {
+    if (!w) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = FRAME_OUT;
+    canvas.height = FRAME_OUT;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, FRAME_OUT, FRAME_OUT);
+    const k = FRAME_OUT / F;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, x * k, y * k, w * scale * k, ht * scale * k);
+    canvas.toBlob((out) => { close(); if (out) onDone(out); }, 'image/jpeg', 0.92);
+  });
+  img.addEventListener('load', start);
+  img.addEventListener('error', () => { close(); toast(t('error.photo_invalid'), { error: true }); });
+  document.addEventListener('keydown', onKey, true);
+  document.body.append(layer);
+  img.src = url;
+}
+
 // ----------------------------------------------------------------- camera
 
 // The laptop's camera, as in the members program: a live picture, "Hacer
@@ -474,13 +570,24 @@ function openForm(p) {
     const hasPhoto = photoFile || (editing && p.photo_version && !photoRemoved);
     photoBox.replaceChildren(pic, h('div', { class: 'photo-btns' },
       h('button', { class: 'link', type: 'button', onclick: pickPhoto }, t(hasPhoto ? 'form.photo_change' : 'form.photo_pick')),
-      h('button', { class: 'link', type: 'button', onclick: () => openCamera((blob) => { photoFile = blob; photoRemoved = false; drawPhoto(); }) }, t('camera.open')),
+      h('button', { class: 'link', type: 'button', onclick: () => openCamera((blob) => openCropper(blob, setPhoto)) }, t('camera.open')),
+      hasPhoto ? h('button', { class: 'link', type: 'button', onclick: adjustPhoto }, t('crop.adjust')) : null,
       hasPhoto ? h('button', { class: 'link', type: 'button', onclick: () => { photoFile = null; photoRemoved = true; drawPhoto(); } }, t('form.photo_remove')) : null));
+  };
+  const setPhoto = (blob) => { photoFile = blob; photoRemoved = false; drawPhoto(); };
+  // Fit again the photo the product has (or the one just chosen).
+  const adjustPhoto = async () => {
+    if (photoFile) { openCropper(photoFile, setPhoto); return; }
+    try {
+      const res = await fetch('/api/products/' + p.id + '/photo?v=' + p.photo_version);
+      if (!res.ok) throw new Error(t('error.photo_invalid'));
+      openCropper(await res.blob(), setPhoto);
+    } catch (err) { showError(err); }
   };
   const pickPhoto = () => {
     const input = $('photoFile');
     input.value = '';
-    input.onchange = () => { if (input.files[0]) { photoFile = input.files[0]; photoRemoved = false; drawPhoto(); } };
+    input.onchange = () => { if (input.files[0]) openCropper(input.files[0], setPhoto); };
     input.click();
   };
   name.addEventListener('input', () => { if (!photoFile) drawPhoto(); });

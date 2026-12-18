@@ -10,6 +10,8 @@ Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a t
 - Sellers: a sale is signed with a seller's password, own use with the administrator's (`2007v` until changed). "Ajustes" (administrator password): add, rename, new password, remove sellers; change the administrator password. Statistics show who sold.
 - Database version 3: `sellers`, `movements.seller`. Demo seller Marta, password 1234.
 - Fixed: an error message no longer ends in "null".
+- "¿Para quién?" removed from the product card; statistics by seller (filter, "Por vendedor", "Vendedor" column) instead of by customer.
+- The browser no longer offers to save passwords or suggests earlier entries.
 
 ## shop-v0.4 (branch master2)
 

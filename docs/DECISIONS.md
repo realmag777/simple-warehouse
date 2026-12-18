@@ -137,3 +137,9 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 - **Only a SHA-256 hash of each password is stored** (table `sellers`, database version 3; the administrator's in `meta` once changed). The database stays plain SQLite. A forgotten administrator password: delete the `admin_password_hash` row of `meta` with any SQLite tool and the built-in one works again.
 - **Every movement keeps who signed it** (`movements.seller`), shown in the statistics as "Vendedor".
 - The demo shop has one seller, Marta, password `1234`.
+
+## No "¿Para quién?"; no password prompts from the browser (gym-2026-12-18)
+
+- **"¿Para quién?" is gone from the product card**: the owner does not want it. The column `movements.person` stays (older movements keep their names) but nothing new is written there and the statistics no longer show it.
+- **Statistics are by seller instead**: "Por vendedor", a seller filter and a "Vendedor" column. Movements from before the sellers show as "Sin vendedor (antes)".
+- **Password fields are plain text drawn as dots** (`-webkit-text-security: disc`), and every field has `autocomplete="off"`: the program opens in the club's own Chrome profile, and a real password field makes Chrome offer to save the password and suggest earlier ones. Chrome cannot be told so from the page any other way.

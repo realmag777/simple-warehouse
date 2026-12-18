@@ -278,8 +278,9 @@ pub struct HistoryQuery {
     pub to: String,
     /// `sale`, `own_use` or empty for both.
     pub kind: String,
-    /// A name, `-` for "no name given", or empty for everybody.
-    pub person: String,
+    /// Who signed it (a seller or the administrator), `-` for movements
+    /// from before the sellers, or empty for everybody.
+    pub seller: String,
 }
 
 /// One sale or own use, as the list shows it.
@@ -312,8 +313,8 @@ pub struct Totals {
 }
 
 #[derive(Debug, Serialize)]
-pub struct PersonTotals {
-    pub person: String,
+pub struct SellerTotals {
+    pub seller: String,
     #[serde(flatten)]
     pub totals: Totals,
 }
@@ -333,8 +334,10 @@ pub struct History {
     /// More entries than listed (the list stops at `LIST_LIMIT`).
     pub more: bool,
     pub totals: Totals,
-    pub by_person: Vec<PersonTotals>,
+    pub by_seller: Vec<SellerTotals>,
     pub by_product: Vec<ProductTotals>,
+    /// Everybody who ever signed a sale or an own use, for the filter.
+    pub sellers: Vec<String>,
 }
 
 const LIST_LIMIT: usize = 500;
@@ -349,8 +352,8 @@ fn add(t: &mut Totals, e: &Entry) {
     }
 }
 
-/// Who got what and when: sales and own use of a period, newest first, with
-/// totals overall, per person and per product.
+/// What was sold or taken, when and by whom: sales and own use of a period,
+/// newest first, with totals overall, per seller and per product.
 pub fn history(conn: &Connection, q: &HistoryQuery) -> Result<History> {
     let day = |text: &str| NaiveDate::parse_from_str(text, "%Y-%m-%d").map_err(|_| bad("error.date_invalid"));
     let (from, to) = (day(&q.from)?, day(&q.to)?);
@@ -363,11 +366,11 @@ pub fn history(conn: &Connection, q: &HistoryQuery) -> Result<History> {
          FROM movements m JOIN products p ON p.id = m.product_id
          WHERE m.kind IN ('sale', 'own_use') AND m.reverses IS NULL AND m.date BETWEEN ?1 AND ?2
            AND (?3 = '' OR m.kind = ?3)
-           AND (?4 = '' OR (?4 = '-' AND m.person = '') OR m.person = ?4 COLLATE NOCASE)
+           AND (?4 = '' OR (?4 = '-' AND m.seller = '') OR m.seller = ?4)
          ORDER BY m.at DESC, m.id DESC",
     )?;
     let all: Vec<Entry> = stmt
-        .query_map(params![from.to_string(), to.to_string(), q.kind, q.person.trim()], |r| {
+        .query_map(params![from.to_string(), to.to_string(), q.kind, q.seller.trim()], |r| {
             let at: String = r.get(2)?;
             let units: i64 = r.get(7)?;
             let price: i64 = r.get(8)?;
@@ -390,14 +393,14 @@ pub fn history(conn: &Connection, q: &HistoryQuery) -> Result<History> {
         .collect::<rusqlite::Result<_>>()?;
 
     let mut totals = Totals::default();
-    let mut people: Vec<PersonTotals> = Vec::new();
+    let mut people: Vec<SellerTotals> = Vec::new();
     let mut products: Vec<ProductTotals> = Vec::new();
     for e in all.iter().filter(|e| !e.undone) {
         add(&mut totals, e);
-        let at = match people.iter().position(|p| p.person.eq_ignore_ascii_case(&e.person)) {
+        let at = match people.iter().position(|p| p.seller == e.seller) {
             Some(i) => i,
             None => {
-                people.push(PersonTotals { person: e.person.clone(), totals: Totals::default() });
+                people.push(SellerTotals { seller: e.seller.clone(), totals: Totals::default() });
                 people.len() - 1
             }
         };
@@ -412,13 +415,15 @@ pub fn history(conn: &Connection, q: &HistoryQuery) -> Result<History> {
         add(&mut products[at].totals, e);
     }
     let weight = |t: &Totals| t.sales_cents + t.own_value_cents;
-    // Named people first by amount, "no name" last.
-    people.sort_by(|a, b| a.person.is_empty().cmp(&b.person.is_empty()).then(weight(&b.totals).cmp(&weight(&a.totals))));
+    // Sellers by amount, movements from before the sellers last.
+    people.sort_by(|a, b| a.seller.is_empty().cmp(&b.seller.is_empty()).then(weight(&b.totals).cmp(&weight(&a.totals))));
     products.sort_by(|a, b| (b.totals.sales_units + b.totals.own_units).cmp(&(a.totals.sales_units + a.totals.own_units)).then(a.product.cmp(&b.product)));
     products.truncate(10);
     let more = all.len() > LIST_LIMIT;
     let entries = all.into_iter().take(LIST_LIMIT).collect();
-    Ok(History { entries, more, totals, by_person: people, by_product: products })
+    let mut stmt = conn.prepare("SELECT DISTINCT seller FROM movements WHERE seller <> '' ORDER BY seller COLLATE NOCASE")?;
+    let sellers = stmt.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    Ok(History { entries, more, totals, by_seller: people, by_product: products, sellers })
 }
 
 #[cfg(test)]
@@ -511,29 +516,30 @@ mod tests {
         let water = create(&conn, &input("Agua", 150, "", Some(50)), day(), NOW).unwrap();
         let bar = create(&conn, &input("Barrita", 250, "", Some(50)), day(), NOW).unwrap();
         take(&conn, water, "sale", 2, "", "", day(), "2026-12-17T09:10:00").unwrap();
-        take(&conn, bar, "sale", 1, "Laura", "", day(), "2026-12-17T09:20:00").unwrap();
-        take(&conn, water, "own_use", 1, "Álex", "", day(), "2026-12-17T10:00:00").unwrap();
-        take(&conn, bar, "own_use", 2, " álex ", "", day(), "2026-12-17T11:00:00").unwrap();
-        let undone = take(&conn, bar, "own_use", 5, "Dani", "", day(), "2026-12-17T12:00:00").unwrap();
+        take(&conn, bar, "sale", 1, "Laura", "Marta", day(), "2026-12-17T09:20:00").unwrap();
+        take(&conn, water, "own_use", 1, "Álex", "Admin", day(), "2026-12-17T10:00:00").unwrap();
+        take(&conn, bar, "own_use", 2, " álex ", "Admin", day(), "2026-12-17T11:00:00").unwrap();
+        let undone = take(&conn, bar, "own_use", 5, "Dani", "Dani", day(), "2026-12-17T12:00:00").unwrap();
         undo(&conn, undone.id, day(), "2026-12-17T12:01:00").unwrap();
-        take(&conn, water, "sale", 1, "", "", day().pred_opt().unwrap(), "2026-12-16T18:00:00").unwrap();
+        take(&conn, water, "sale", 1, "", "Marta", day().pred_opt().unwrap(), "2026-12-16T18:00:00").unwrap();
         // Names offered at the counter: most recent first, the same name once.
         assert_eq!(names(&conn).unwrap(), vec!["Dani".to_string(), "Álex".to_string(), "Laura".to_string()]);
 
-        let q = |kind: &str, person: &str| HistoryQuery { from: day().to_string(), to: day().to_string(), kind: kind.into(), person: person.into() };
+        let q = |kind: &str, seller: &str| HistoryQuery { from: day().to_string(), to: day().to_string(), kind: kind.into(), seller: seller.into() };
         let h = history(&conn, &q("", "")).unwrap();
         assert_eq!(h.entries.len(), 5, "today, the undone one listed, its undoing not");
         assert_eq!(h.entries[0].time, "12:00");
         assert!(h.entries[0].undone);
         assert_eq!((h.totals.sales_cents, h.totals.sales_units, h.totals.own_units, h.totals.own_value_cents), (550, 3, 3, 650));
-        let alex = h.by_person.iter().find(|p| p.person == "Álex").unwrap();
-        assert_eq!((alex.totals.own_units, alex.totals.own_value_cents), (3, 650));
-        assert_eq!(h.by_person.last().unwrap().person, "", "no name last");
-        assert!(h.by_person.iter().all(|p| p.person != "Dani"), "undone only: not in the totals");
+        let admin = h.by_seller.iter().find(|p| p.seller == "Admin").unwrap();
+        assert_eq!((admin.totals.own_units, admin.totals.own_value_cents), (3, 650));
+        assert_eq!(h.by_seller.last().unwrap().seller, "", "no seller last");
+        assert!(h.by_seller.iter().all(|p| p.seller != "Dani"), "undone only: not in the totals");
+        assert_eq!(h.sellers, vec!["Admin".to_string(), "Dani".to_string(), "Marta".to_string()]);
         // Filters.
         assert_eq!(history(&conn, &q("own_use", "")).unwrap().entries.len(), 3);
         assert_eq!(history(&conn, &q("", "-")).unwrap().entries.len(), 1);
-        assert_eq!(history(&conn, &q("sale", "laura")).unwrap().totals.sales_cents, 250);
+        assert_eq!(history(&conn, &q("sale", "Marta")).unwrap().totals.sales_cents, 250);
         // A wider period takes yesterday too.
         let week = HistoryQuery { from: "2026-12-11".into(), to: day().to_string(), ..Default::default() };
         assert_eq!(history(&conn, &week).unwrap().totals.sales_units, 4);

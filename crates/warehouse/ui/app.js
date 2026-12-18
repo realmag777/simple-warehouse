@@ -6,7 +6,7 @@
  * staff: out of stock without a sale). Every action can be undone from the
  * message that confirms it. */
 
-const S = { boot: null, dict: {}, products: [], suppliers: [], names: [], today: null, query: '', modal: null, fresh: [] };
+const S = { boot: null, dict: {}, products: [], suppliers: [], today: null, query: '', modal: null, fresh: [] };
 const $ = (id) => document.getElementById(id);
 
 function t(key, args) {
@@ -19,6 +19,8 @@ function t(key, args) {
 
 function h(tag, props, ...children) {
   const el = document.createElement(tag);
+  // No browser suggestions in any field of the program.
+  if (tag === 'input' && !(props && props.autocomplete)) el.setAttribute('autocomplete', 'off');
   for (const [key, value] of Object.entries(props || {})) {
     if (value === null || value === undefined || value === false) continue;
     if (key === 'class') el.className = value;
@@ -42,6 +44,14 @@ function parseMoney(text) {
   if (clean === '') return 0;
   if (!/^\d+(\.\d{0,2})?$/.test(clean)) return null;
   return Math.round(Number(clean) * 100);
+}
+// A password field the browser does not see as one: plain text drawn as
+// dots, so Chrome offers neither to save the password nor suggestions.
+function secretInput(cls, placeholder) {
+  return h('input', {
+    type: 'text', class: ('secret ' + (cls || '')).trim(), placeholder, autocomplete: 'off',
+    autocapitalize: 'off', spellcheck: 'false', 'data-lpignore': 'true', 'data-form-type': 'other',
+  });
 }
 const normalize = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
@@ -145,7 +155,6 @@ async function loadCatalog() {
   const data = await api('GET', '/api/catalog');
   S.products = data.products;
   S.suppliers = data.suppliers;
-  S.names = data.names || [];
   S.today = data.today;
   renderCatalog();
   renderToday();
@@ -154,7 +163,7 @@ async function loadCatalog() {
 // ------------------------------------------------------------- statistics
 
 // Who got what and when: sales and own use of a period, with totals overall,
-// per person and per product, and every line with its time and name.
+// per seller and per product, and every line with its time and seller.
 const PERIODS = ['today', 'yesterday', 'week', 'month', 'all'];
 
 function isoDay(date) {
@@ -174,7 +183,7 @@ function periodRange(period) {
 const statDate = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + (iso.slice(0, 4) === S.boot.today.slice(0, 4) ? '' : '/' + iso.slice(0, 4));
 
 function openStats() {
-  const f = { period: 'today', kind: '', person: '' };
+  const f = { period: 'today', kind: '', seller: '' };
   const body = h('div', { class: 'stats-body' });
   const segment = (values, current, label, pick) => h('div', { class: 'seg' }, values.map((v) => h('button', {
     class: v === current ? 'on' : '', type: 'button', onclick: () => pick(v),
@@ -183,31 +192,31 @@ function openStats() {
     const [from, to] = periodRange(f.period);
     let data;
     try {
-      data = await api('GET', `/api/history?from=${from}&to=${to}&kind=${f.kind}&person=${encodeURIComponent(f.person)}`);
+      data = await api('GET', `/api/history?from=${from}&to=${to}&kind=${f.kind}&seller=${encodeURIComponent(f.seller)}`);
     } catch (err) { showError(err); return; }
     if (!S.modal) return;
-    const person = h('select', { class: 'person-filter', onchange: (e) => { f.person = e.target.value; draw(); } },
-      h('option', { value: '' }, t('stats.everybody')),
-      S.names.map((name) => h('option', { value: name }, name)),
-      h('option', { value: '-' }, t('stats.no_name')));
-    person.value = f.person;
+    const seller = h('select', { class: 'person-filter', onchange: (e) => { f.seller = e.target.value; draw(); } },
+      h('option', { value: '' }, t('stats.all_sellers')),
+      data.sellers.map((name) => h('option', { value: name }, name)),
+      h('option', { value: '-' }, t('stats.no_seller')));
+    seller.value = f.seller;
     const tot = data.totals;
-    const nameOf = (p) => p || t('stats.no_name');
+    const nameOf = (p) => p || t('stats.no_seller');
     const kindBadge = (kind) => h('span', { class: 'badge ' + kind }, t('stats.badge_' + kind));
     body.replaceChildren(
       h('div', { class: 'stats-filters' },
         segment(PERIODS, f.period, 'period.', (v) => { f.period = v; draw(); }),
         segment(['', 'sale', 'own_use'], f.kind, 'stats.kind_', (v) => { f.kind = v; draw(); }),
-        person),
+        seller),
       h('div', { class: 'stats-cards' },
         h('div', { class: 'stat sale' }, h('span', { class: 'k' }, t('stats.sales')), h('b', null, money(tot.sales_cents)), h('span', { class: 'sub' }, t('stats.units', { n: tot.sales_units }))),
         h('div', { class: 'stat own' }, h('span', { class: 'k' }, t('stats.own')), h('b', null, t('stats.units', { n: tot.own_units })), h('span', { class: 'sub' }, t('stats.own_value', { m: money(tot.own_value_cents) })))),
       data.entries.length ? h('div', { class: 'stats-cols' },
-        h('section', null, h('h3', null, t('stats.by_person')),
+        h('section', null, h('h3', null, t('stats.by_seller')),
           h('table', { class: 'tbl' },
-            h('thead', null, h('tr', null, h('th', null, t('stats.person')), h('th', { class: 'num' }, t('stats.bought')), h('th', { class: 'num' }, t('stats.took')))),
-            h('tbody', null, data.by_person.map((p) => h('tr', { class: 'clickable', onclick: () => { f.person = p.person || '-'; draw(); } },
-              h('td', { class: p.person ? '' : 'muted' }, nameOf(p.person)),
+            h('thead', null, h('tr', null, h('th', null, t('stats.seller')), h('th', { class: 'num' }, t('stats.sold')), h('th', { class: 'num' }, t('stats.took')))),
+            h('tbody', null, data.by_seller.map((p) => h('tr', { class: 'clickable', onclick: () => { f.seller = p.seller || '-'; draw(); } },
+              h('td', { class: p.seller ? '' : 'muted' }, nameOf(p.seller)),
               h('td', { class: 'num' }, p.sales_units ? money(p.sales_cents) + ' · ' + t('stats.units', { n: p.sales_units }) : '—'),
               h('td', { class: 'num' }, p.own_units ? t('stats.units', { n: p.own_units }) + ' · ' + money(p.own_value_cents) : '—')))))),
         h('section', null, h('h3', null, t('stats.top')),
@@ -219,14 +228,13 @@ function openStats() {
         data.entries.length
           ? h('table', { class: 'tbl' },
             h('thead', null, h('tr', null, h('th', null, t('stats.when')), h('th', null, t('stats.product')), h('th', null, t('stats.what')),
-              h('th', { class: 'num' }, t('stats.units_col')), h('th', { class: 'num' }, t('stats.amount')), h('th', null, t('stats.whom')), h('th', null, t('stats.seller')))),
+              h('th', { class: 'num' }, t('stats.units_col')), h('th', { class: 'num' }, t('stats.amount')), h('th', null, t('stats.seller')))),
             h('tbody', null, data.entries.map((e) => h('tr', { class: e.undone ? 'undone' : '' },
               h('td', { class: 'nowrap' }, statDate(e.date) + ' ' + e.time),
               h('td', null, h('span', { class: 'prod' }, picture({ id: e.product_id, name: e.product, photo_version: e.photo_version }, 'mini'), e.product)),
               h('td', null, kindBadge(e.kind), e.undone ? h('span', { class: 'muted small' }, ' ' + t('stats.undone')) : null),
               h('td', { class: 'num' }, String(e.units)),
               h('td', { class: 'num' }, money(e.amount_cents)),
-              h('td', { class: e.person ? '' : 'muted' }, e.person || '—'),
               h('td', { class: e.seller ? '' : 'muted' }, e.seller || '—')))))
           : h('p', { class: 'muted empty-note' }, t('stats.empty')),
         data.more ? h('p', { class: 'muted small' }, t('stats.more')) : null));
@@ -246,7 +254,7 @@ function openAdmin() {
   const call = (url, extra) => api('POST', url, Object.assign({ admin }, extra || {}));
 
   const login = () => {
-    const pw = h('input', { type: 'password', class: 'pass-input', autocomplete: 'new-password', placeholder: t('admin.admin_password') });
+    const pw = secretInput('pass-input', t('admin.admin_password'));
     const enter = async () => {
       try { const data = await api('POST', '/api/admin/sellers', { admin: pw.value }); admin = pw.value; draw(data.sellers); }
       catch (err) { pw.value = ''; pw.classList.add('invalid'); pw.focus(); showError(err); }
@@ -259,8 +267,8 @@ function openAdmin() {
 
   const draw = (sellers) => {
     const rows = sellers.map((s) => {
-      const name = h('input', { type: 'text', maxlength: '40', value: s.name });
-      const pw = h('input', { type: 'password', autocomplete: 'new-password', placeholder: t('admin.new_password') });
+      const name = h('input', { type: 'text', maxlength: '40', value: s.name, autocomplete: 'off' });
+      const pw = secretInput('', t('admin.new_password'));
       const save = async () => {
         try { draw((await call('/api/admin/sellers/' + s.id, { name: name.value, password: pw.value })).sellers); toast(t('admin.saved')); }
         catch (err) { showError(err); }
@@ -274,14 +282,14 @@ function openAdmin() {
         h('button', { class: 'btn', type: 'button', onclick: save }, t('admin.save')),
         h('button', { class: 'btn danger', type: 'button', onclick: remove }, t('admin.remove')));
     });
-    const newName = h('input', { type: 'text', maxlength: '40', placeholder: t('admin.name') });
-    const newPw = h('input', { type: 'password', autocomplete: 'new-password', placeholder: t('admin.password') });
+    const newName = h('input', { type: 'text', maxlength: '40', placeholder: t('admin.name'), autocomplete: 'off' });
+    const newPw = secretInput('', t('admin.password'));
     const add = async () => {
       try { draw((await call('/api/admin/sellers/add', { name: newName.value, password: newPw.value })).sellers); toast(t('admin.added')); }
       catch (err) { showError(err); }
     };
-    const own1 = h('input', { type: 'password', autocomplete: 'new-password', placeholder: t('admin.new_admin_password') });
-    const own2 = h('input', { type: 'password', autocomplete: 'new-password', placeholder: t('admin.repeat') });
+    const own1 = secretInput('', t('admin.new_admin_password'));
+    const own2 = secretInput('', t('admin.repeat'));
     const changeOwn = async () => {
       if (own1.value !== own2.value) { toast(t('admin.mismatch'), { error: true }); return; }
       try { await call('/api/admin/password', { password: own1.value }); admin = own1.value; own1.value = ''; own2.value = ''; toast(t('admin.changed')); }
@@ -332,23 +340,10 @@ function openProduct(id) {
   const p = S.products.find((x) => x.id === id);
   if (!p) return;
   let units = 1;
-  // For whom (optional): a name used before as a button, or a new one typed.
-  let person = '';
-  const whoBox = h('div', { class: 'who' });
-  const other = h('input', { type: 'text', class: 'who-input', maxlength: '40', placeholder: t('card.other_name') });
-  other.addEventListener('input', () => { person = other.value.trim(); drawWho(); });
-  const drawWho = () => {
-    const chips = S.names.slice(0, 8).map((name) => h('button', {
-      class: 'chip' + (person.toLowerCase() === name.toLowerCase() ? ' on' : ''), type: 'button',
-      onclick: () => { person = person.toLowerCase() === name.toLowerCase() ? '' : name; other.value = ''; drawWho(); },
-    }, name));
-    whoBox.replaceChildren(h('span', { class: 'label' }, t('card.for_whom')), h('div', { class: 'chips' }, chips, other));
-  };
-  drawWho();
   const n = h('span', { class: 'n' }, '1');
   // A sale is signed with a seller's password, own use with the administrator's.
-  const pass = h('input', { type: 'password', class: 'pass-input', autocomplete: 'new-password', placeholder: t('card.password') });
-  const sell = h('button', { class: 'big sell', type: 'button', onclick: () => act(p, 'sale', units, person, pass) });
+  const pass = secretInput('pass-input', t('card.password'));
+  const sell = h('button', { class: 'big sell', type: 'button', onclick: () => act(p, 'sale', units, pass) });
   const setUnits = (value) => {
     units = Math.max(1, Math.min(99, value));
     n.textContent = String(units);
@@ -372,24 +367,23 @@ function openProduct(id) {
         h('button', { type: 'button', onclick: () => setUnits(units - 1) }, '−'),
         n,
         h('button', { type: 'button', onclick: () => setUnits(units + 1) }, '+')),
-      whoBox,
       pass,
       sell,
-      h('button', { class: 'big own', type: 'button', onclick: () => act(p, 'own_use', units, person, pass) }, t('card.own_use')),
+      h('button', { class: 'big own', type: 'button', onclick: () => act(p, 'own_use', units, pass) }, t('card.own_use')),
       h('div', { class: 'hint' }, t('card.own_use_hint')),
       h('button', { class: 'link', type: 'button', onclick: () => openForm(p) }, t('card.edit')))));
   setTimeout(() => pass.focus(), 0);
 }
 
-async function act(p, kind, units, person, pass) {
+async function act(p, kind, units, pass) {
   if (!pass.value) { pass.classList.add('invalid'); pass.focus(); toast(t(kind === 'sale' ? 'card.password_needed' : 'card.admin_needed'), { error: true }); return; }
   try {
-    const moved = await api('POST', '/api/products/' + p.id + '/take', { kind, units, person: person || '', password: pass.value });
+    const moved = await api('POST', '/api/products/' + p.id + '/take', { kind, units, password: pass.value });
     closeModal();
     await loadCatalog();
     const text = (kind === 'sale'
       ? t('done.sale', { n: units, name: p.name, m: money(units * p.price_cents) })
-      : t('done.own_use', { n: units, name: p.name })) + (person ? ' ' + t('done.to', { name: person }) : '');
+      : t('done.own_use', { n: units, name: p.name }));
     toast(text, { action: { label: t('done.undo'), run: () => undo(moved.id) } });
   } catch (err) { pass.value = ''; pass.classList.add('invalid'); pass.focus(); showError(err); }
 }

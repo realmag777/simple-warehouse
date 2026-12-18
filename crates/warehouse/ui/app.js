@@ -6,7 +6,7 @@
  * staff: out of stock without a sale). Every action can be undone from the
  * message that confirms it. */
 
-const S = { boot: null, dict: {}, products: [], suppliers: [], names: [], today: null, query: '', modal: null };
+const S = { boot: null, dict: {}, products: [], suppliers: [], names: [], today: null, query: '', modal: null, fresh: [] };
 const $ = (id) => document.getElementById(id);
 
 function t(key, args) {
@@ -106,10 +106,20 @@ function stockLabel(p) {
 
 // ------------------------------------------------------------- catalogue
 
+// Products added since the window was opened stay first, newest on top,
+// until the page is reloaded; then they take their place by name.
+function catalogOrder() {
+  if (!S.fresh.length) return S.products;
+  const rank = (p) => S.fresh.indexOf(p.id);
+  const fresh = S.products.filter((p) => rank(p) >= 0).sort((a, b) => rank(b) - rank(a));
+  return fresh.concat(S.products.filter((p) => rank(p) < 0));
+}
+
 function visible() {
   const tokens = normalize(S.query).split(/\s+/).filter(Boolean);
-  if (!tokens.length) return S.products;
-  return S.products.filter((p) => {
+  const all = catalogOrder();
+  if (!tokens.length) return all;
+  return all.filter((p) => {
     const text = normalize(p.name + ' ' + p.supplier);
     return tokens.every((tok) => text.includes(tok));
   });
@@ -363,6 +373,7 @@ function openForm(p) {
     try {
       const res = editing ? await api('PUT', '/api/products/' + p.id, body) : await api('POST', '/api/products', body);
       const id = res.product.id;
+      if (!editing && !S.fresh.includes(id)) S.fresh.push(id);
       if (photoFile) await api('POST', '/api/products/' + id + '/photo', undefined, photoFile);
       else if (photoRemoved) await api('DELETE', '/api/products/' + id + '/photo');
       closeModal();
@@ -405,6 +416,7 @@ async function start() {
   moneyFormat = new Intl.NumberFormat('es-ES', { style: 'currency', currency: S.boot.currency || 'EUR', useGrouping: 'always' });
   document.title = t('app.title') + ' · ' + S.boot.club_name;
   $('clubName').textContent = S.boot.club_name;
+  $('appVersion').textContent = 'v' + S.boot.version + ' [' + t('app.credit') + ']';
   $('demoBadge').hidden = !S.boot.demo;
   $('demoBadge').textContent = t('app.demo');
   $('search').placeholder = t('shop.search');

@@ -2,6 +2,7 @@
   "lang.name": "English",
   "app.title": "Almacén",
   "app.demo": "DEMO",
+  "app.credit": "developed by botoscope.com",
   "app.cancel": "Cancel",
   "app.save": "Save",
   "startup.error_folder": "Error 0x7C3. The program folder cannot be found.",

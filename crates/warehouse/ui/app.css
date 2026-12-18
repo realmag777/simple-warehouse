@@ -37,6 +37,7 @@ button { font: inherit; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand-logo { width: 36px; height: 36px; border-radius: 9px; object-fit: contain; }
 .club { font-weight: 700; font-size: 17px; white-space: nowrap; }
+.ver { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .demo { background: var(--amber); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
 .search {
   flex: 1; display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 16px;

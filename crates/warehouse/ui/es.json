@@ -2,6 +2,7 @@
   "lang.name": "Español",
   "app.title": "Almacén",
   "app.demo": "DEMO",
+  "app.credit": "desarrollado por botoscope.com",
   "app.cancel": "Cancelar",
   "app.save": "Guardar",
   "startup.error_folder": "Error 0x7C3. No se encuentra la carpeta del programa.",

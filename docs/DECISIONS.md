@@ -122,3 +122,8 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 - **"Para quién" is one optional name for both buttons**: the customer of a sale or the person who took something. Statistics were asked for "to whom and when what was sold or given"; one field covers both without a second step, and an empty name still works for the quick sale of a bottle of water.
 - **Names are plain text on the movement, not a people list.** The buttons offered are the names already used, most recent first; a name typed again with other capitals or accents is stored as first written, so one person stays one name in the statistics (SQLite's NOCASE compares only ASCII).
 - **Statistics read only the movements.** Nothing new is stored for them; periods are counted on the day of the movement; undone actions are shown struck through and excluded from every total; the list stops at 500 lines (the totals do not).
+
+## New products first, version in the top bar (gym-2026-12-18)
+
+- **A product just added goes to the very top** and stays there, newest first, until the window is reloaded; then it takes its place by name. Asked by the owner so a new product is in sight right away. Kept in the page only (nothing stored), so the catalogue is still by name.
+- **The top bar shows the version and the developer**: `v0.0.1 [desarrollado por botoscope.com]` after the club name, asked by the owner. The text is `app.credit` in `es.json` / `en.json`.

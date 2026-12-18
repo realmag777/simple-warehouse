@@ -2,6 +2,11 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## Unreleased (branch gym-2026-12-18)
+
+- A product just added shows first in the catalogue, newest on top, until the window is reloaded.
+- Top bar: version and "[desarrollado por botoscope.com]" after the club name.
+
 ## shop-v0.4 (branch master2)
 
 - `docs/START-HERE.md`: working on Almacén at the club with Claude Code (get, build, try, install, change, send back).

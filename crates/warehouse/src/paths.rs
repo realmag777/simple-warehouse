@@ -4,6 +4,7 @@
 //! ```text
 //! almacen.exe
 //! settings.json
+//! options.json            optional: { "port": … } (wins over settings.json)
 //! data\tienda.db          (data-demo\ with --demo)
 //! fotos\                   product photos      (data-demo\fotos with --demo)
 //! documentos\              PDFs by kind/year   (data-demo\documentos with --demo)

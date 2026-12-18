@@ -152,3 +152,4 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 
 - **At the club the program runs from `C:\almacen-production`** (exe, `settings.json`, `data\tienda.db`, `backups\`). Its database starts empty and is changed only through a migration, when the owner asks for a new field; nobody edits it by hand and the demo never touches it.
 - **A JSON copy of the whole database each day**, in `backups\` of the program folder, asked by the owner: made the first time the program starts that day (the computer is off at night). Generic (every table, every column), so a new field appears in it without changing the copy. Old files are kept; they are small.
+- **The port of production is in `options.json`** next to the exe (8790), asked by the owner: one small file says which address each copy of the program uses. It wins over `settings.json`.

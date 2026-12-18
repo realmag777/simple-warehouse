@@ -30,6 +30,11 @@ If the members program already has a shared folder for its own updates, use the 
 - Optional zip password (AES-256, `backup.password` in `settings.json`). Without it nobody can open the copies, so write it down.
 - Restore: the simple catalogue has no screen for it yet. Close the program and copy `tienda.db` (and the photos into `fotos\`) out of the zip into `C:\Almacen\data\`. The code of the checked restore of the complete version is kept for support.
 
+## Port: options.json
+
+- `options.json` next to the exe, `{ "port": 8790 }`, sets the port of that copy of the program and wins over `port` in `settings.json`. Without the file, `settings.json` decides (8787).
+- At the club: production `C:\almacen-production` on 8790, the development build (`target\release`) on 8788, the members program (Sparta) on 8777.
+
 ## Daily JSON copy
 
 - `backups\tienda-YYYY-MM-DD.json` next to the exe: every table of the database with every row, plain JSON readable without the program.

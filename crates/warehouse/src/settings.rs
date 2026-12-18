@@ -124,6 +124,24 @@ impl Settings {
         Settings::parse(&text)
     }
 
+    /// `options.json` next to the exe, when present, says the port in a file
+    /// of its own (`{ "port": 8790 }`), so the port of each copy of the
+    /// program is plain to see. It wins over `port` in `settings.json`. A
+    /// missing file changes nothing; a broken one or a port below 1024 is
+    /// ignored with a line in the log.
+    pub fn apply_options(&mut self, path: &Path) {
+        let Ok(bytes) = fs::read(path) else { return };
+        let text = String::from_utf8_lossy(&bytes);
+        match serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}')) {
+            Ok(value) => match value.get("port").and_then(|p| p.as_u64()) {
+                Some(port) if (1024..=65535).contains(&port) => self.port = port as u16,
+                Some(port) => log::warn!("options.json: port {port} ignored (1024-65535)"),
+                None => {}
+            },
+            Err(err) => log::warn!("options.json is not valid JSON, ignored: {err}"),
+        }
+    }
+
     /// Keep out-of-range values from breaking the program.
     fn normalize(&mut self) {
         if self.port == 0 {
@@ -239,5 +257,25 @@ mod tests {
         assert_eq!(parsed.club_name, "Y");
         assert_eq!(parsed.port, 8787);
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn options_json_sets_the_port() {
+        let dir = std::env::temp_dir().join(format!("almacen-options-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("options.json");
+        let mut s = Settings::default();
+        s.apply_options(&path);
+        assert_eq!(s.port, 8787, "no file: settings.json decides");
+        fs::write(&path, "\u{feff}{ \"port\": 8790 }").unwrap();
+        s.apply_options(&path);
+        assert_eq!(s.port, 8790);
+        fs::write(&path, "{ \"port\": 80 }").unwrap();
+        s.apply_options(&path);
+        assert_eq!(s.port, 8790, "too low: ignored");
+        fs::write(&path, "{ port").unwrap();
+        s.apply_options(&path);
+        assert_eq!(s.port, 8790, "broken: ignored");
+        let _ = fs::remove_dir_all(&dir);
     }
 }

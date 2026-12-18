@@ -92,10 +92,12 @@ fn main() {
     }
     let dict = Dict::load(&paths.base);
 
-    let settings = match Settings::load_or_create(&paths.settings) {
+    let mut settings = match Settings::load_or_create(&paths.settings) {
         Ok(settings) => settings,
         Err(err) => fail("startup.error_settings", &err.to_string(), Some(&dict)),
     };
+    settings.apply_options(&paths.base.join("options.json"));
+    log::info!("port {}", settings.port);
 
     if args.seed_demo {
         match seed_demo(&paths) {

@@ -2,6 +2,10 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## v1.0.3 (branch gym-2026-12-18)
+
+- Only the administrator adds, changes, removes products and their photos: the green + and "Editar" ask for the administrator password first; the server refuses these calls without it (`X-Admin-Password`, percent-encoded). Selling, own use and returns are unchanged.
+
 ## v1.0.2 (branch gym-2026-12-18)
 
 - Returns (devoluciones) from the statistics: "Devolver" on a sale of any day, all or some of its units, signed with a seller's or the administrator's password. The units go back into stock; the return is listed on its own day ("Devolución", negative units and amount) and the money leaves that day's sales; the sale shows how many were returned. A sale of today with a return can no longer be undone. No database change.

@@ -195,5 +195,7 @@
   "done.returned": "Devuelto: {n} × {name} · {m}. Vuelve al almacén.",
   "error.cannot_return": "Esta venta no se puede devolver",
   "error.return_too_many": "No se pueden devolver más unidades de las vendidas",
-  "ret.sold_one": "Vendido: {n} ud. el {date} · {m}"
+  "ret.sold_one": "Vendido: {n} ud. el {date} · {m}",
+  "form.admin_title": "Solo el administrador",
+  "form.admin_text": "Para añadir o cambiar productos hace falta la contraseña de administrador."
 }

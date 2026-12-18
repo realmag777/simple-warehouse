@@ -164,3 +164,7 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 - **No database change.** A return is a movement of kind `sale` with the opposite quantity pointing to the sale (`reverses`), like an undo, but the sale is not marked undone (`reversed_by` stays empty): the sale keeps its day and the return counts on the day it is made, at the price of the sale. Undo rows are the ones a sale's `reversed_by` names; every other row with `reverses` is a return. Production's database did not need a migration.
 - **Partial returns** are allowed, never more than sold. A return is signed with a seller's or the administrator's password and keeps who did it.
 - **A return cannot be undone** (sell again instead), and a sale of today that has a return cannot be undone (return the rest instead), so the two never mix.
+
+## Products only by the administrator (gym-2026-12-18, v1.0.3)
+
+- **Adding, editing, removing a product and changing its photo need the administrator password**, asked by the owner (Martin): sellers sell, the administrator keeps the catalogue (prices and stock included). The password is asked before the form opens and sent with every change in the header `X-Admin-Password` (percent-encoded: a header carries ASCII only, and the photo upload has no JSON body); the server checks it on `POST /api/products`, `PUT`/`DELETE /api/products/{id}` and the photo routes.

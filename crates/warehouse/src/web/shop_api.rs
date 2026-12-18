@@ -2,7 +2,7 @@
 
 use axum::body::{Body, Bytes};
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
-use axum::http::{header, HeaderValue, StatusCode};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
@@ -48,9 +48,42 @@ async fn catalog_get(State(state): State<AppState>) -> ApiResult<Json<Value>> {
     .await
 }
 
-async fn product_post(State(state): State<AppState>, Json(body): Json<shop::ProductInput>) -> ApiResult<Json<Value>> {
+/// Products are added, changed and removed only by the administrator: the
+/// interface sends the password in `X-Admin-Password`, percent-encoded (a
+/// header carries ASCII only; the photo upload has no JSON body for it).
+const ADMIN_HEADER: &str = "x-admin-password";
+
+fn header_password(headers: &HeaderMap) -> String {
+    let raw = headers.get(ADMIN_HEADER).and_then(|v| v.to_str().ok()).unwrap_or("");
+    percent_decode(raw)
+}
+
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Some(b) = text.get(i + 1..i + 3).and_then(|hex| u8::from_str_radix(hex, 16).ok()) {
+                out.push(b);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn require_admin(conn: &rusqlite::Connection, headers: &HeaderMap) -> ApiResult<()> {
+    sellers::require_admin(conn, &header_password(headers))
+}
+
+async fn product_post(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<shop::ProductInput>) -> ApiResult<Json<Value>> {
     blocking(move || {
         let mut conn = state.db.lock();
+        require_admin(&conn, &headers)?;
         let tx = conn.transaction()?;
         let id = shop::create(&tx, &body, today(), &now_string())?;
         let product = shop::product(&tx, id)?;
@@ -61,9 +94,10 @@ async fn product_post(State(state): State<AppState>, Json(body): Json<shop::Prod
     .await
 }
 
-async fn product_put(State(state): State<AppState>, Path(id): Path<i64>, Json(body): Json<shop::ProductInput>) -> ApiResult<Json<Value>> {
+async fn product_put(State(state): State<AppState>, Path(id): Path<i64>, headers: HeaderMap, Json(body): Json<shop::ProductInput>) -> ApiResult<Json<Value>> {
     blocking(move || {
         let mut conn = state.db.lock();
+        require_admin(&conn, &headers)?;
         let tx = conn.transaction()?;
         shop::update(&tx, id, &body, today(), &now_string())?;
         let product = shop::product(&tx, id)?;
@@ -73,9 +107,11 @@ async fn product_put(State(state): State<AppState>, Path(id): Path<i64>, Json(bo
     .await
 }
 
-async fn product_delete(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+async fn product_delete(State(state): State<AppState>, Path(id): Path<i64>, headers: HeaderMap) -> ApiResult<Json<Value>> {
     blocking(move || {
-        shop::remove(&state.db.lock(), id, &now_string())?;
+        let conn = state.db.lock();
+        require_admin(&conn, &headers)?;
+        shop::remove(&conn, id, &now_string())?;
         log::info!("product {id} taken out of the catalogue");
         Ok(Json(json!({ "id": id })))
     })
@@ -96,9 +132,10 @@ async fn photo_get(State(state): State<AppState>, Path(id): Path<i64>) -> Respon
     }
 }
 
-async fn photo_post(State(state): State<AppState>, Path(id): Path<i64>, body: Bytes) -> ApiResult<Json<Value>> {
+async fn photo_post(State(state): State<AppState>, Path(id): Path<i64>, headers: HeaderMap, body: Bytes) -> ApiResult<Json<Value>> {
     blocking(move || {
         let conn = state.db.lock();
+        require_admin(&conn, &headers)?;
         shop::product(&conn, id)?;
         crate::media::save_photo(&state.paths.photos, id, &body).map_err(|_| ApiError::bad_request("error.photo_invalid"))?;
         let version = shop::photo_changed(&conn, id, true, &now_string())?;
@@ -107,9 +144,10 @@ async fn photo_post(State(state): State<AppState>, Path(id): Path<i64>, body: By
     .await
 }
 
-async fn photo_delete(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+async fn photo_delete(State(state): State<AppState>, Path(id): Path<i64>, headers: HeaderMap) -> ApiResult<Json<Value>> {
     blocking(move || {
         let conn = state.db.lock();
+        require_admin(&conn, &headers)?;
         let _ = std::fs::remove_file(crate::media::photo_path(&state.paths.photos, id));
         shop::photo_changed(&conn, id, false, &now_string())?;
         Ok(Json(json!({ "photo_version": 0 })))
@@ -249,4 +287,17 @@ async fn admin_password(State(state): State<AppState>, Json(body): Json<AdminBod
         Ok(Json(json!({ "ok": true })))
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::percent_decode;
+
+    #[test]
+    fn the_admin_header_is_percent_decoded() {
+        assert_eq!(percent_decode("2007v"), "2007v");
+        assert_eq!(percent_decode("contrase%C3%B1a%20nueva"), "contraseña nueva");
+        assert_eq!(percent_decode("100%"), "100%");
+        assert_eq!(percent_decode("%zz%4"), "%zz%4");
+    }
 }

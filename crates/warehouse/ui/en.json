@@ -195,5 +195,7 @@
   "done.returned": "Returned: {n} × {name} · {m}. Back in stock.",
   "error.cannot_return": "This sale cannot be returned",
   "error.return_too_many": "Cannot return more units than were sold",
-  "ret.sold_one": "Sold: {n} unit on {date} · {m}"
+  "ret.sold_one": "Sold: {n} unit on {date} · {m}",
+  "form.admin_title": "Administrator only",
+  "form.admin_text": "Adding or changing products needs the administrator password."
 }

@@ -55,8 +55,8 @@ function secretInput(cls, placeholder) {
 }
 const normalize = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
-async function api(method, url, body, raw) {
-  const options = { method, headers: {} };
+async function api(method, url, body, raw, headers) {
+  const options = { method, headers: Object.assign({}, headers || {}) };
   if (raw) { options.body = raw; options.headers['Content-Type'] = raw.type || 'application/octet-stream'; }
   else if (body !== undefined) { options.body = JSON.stringify(body); options.headers['Content-Type'] = 'application/json'; }
   const res = await fetch(url, options);
@@ -431,7 +431,7 @@ function openProduct(id) {
       sell,
       h('button', { class: 'big own', type: 'button', onclick: () => act(p, 'own_use', units, pass) }, t('card.own_use')),
       h('div', { class: 'hint' }, t('card.own_use_hint')),
-      h('button', { class: 'link', type: 'button', onclick: () => openForm(p) }, t('card.edit')))));
+      h('button', { class: 'link', type: 'button', onclick: () => askAdmin((admin) => openForm(p, admin)) }, t('card.edit')))));
   setTimeout(() => pass.focus(), 0);
 }
 
@@ -607,8 +607,39 @@ function openCamera(onPhoto) {
 
 // ------------------------------------------------------------- product form
 
-function openForm(p) {
+// Products are added and changed only by the administrator: ask for the
+// password first, then open the form with it.
+function askAdmin(then) {
+  const pass = secretInput('pass-input', t('admin.admin_password'));
+  const ok = h('button', { class: 'btn primary', type: 'button' }, t('admin.enter'));
+  const layer = h('div', { class: 'cam-layer' },
+    h('div', { class: 'cam-box ret-box' },
+      h('h2', null, t('form.admin_title')),
+      h('p', { class: 'muted' }, t('form.admin_text')),
+      pass,
+      h('div', { class: 'form-actions' }, h('button', { class: 'btn', type: 'button', onclick: () => close() }, t('app.cancel')), ok)));
+  const onKey = (ev) => {
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); }
+    else if (ev.key === 'Enter' && document.activeElement === pass) { ev.preventDefault(); ok.click(); }
+  };
+  const close = () => { document.removeEventListener('keydown', onKey, true); layer.remove(); };
+  ok.addEventListener('click', async () => {
+    try {
+      await api('POST', '/api/admin/sellers', { admin: pass.value });
+      const admin = pass.value;
+      close();
+      then(admin);
+    } catch (err) { pass.value = ''; pass.classList.add('invalid'); pass.focus(); showError(err); }
+  });
+  document.addEventListener('keydown', onKey, true);
+  document.body.append(layer);
+  setTimeout(() => pass.focus(), 0);
+}
+
+function openForm(p, admin) {
   const editing = Boolean(p);
+  // Every change of a product carries the administrator password.
+  const adm = (method, url, body, raw) => api(method, url, body, raw, { 'X-Admin-Password': encodeURIComponent(admin || '') });
   let photoFile = null;
   let photoRemoved = false;
   const name = h('input', { type: 'text', value: editing ? p.name : '', maxlength: '80' });
@@ -660,20 +691,20 @@ function openForm(p) {
     if (cents === null || !name.value.trim()) return;
     const body = { name: name.value, price_cents: cents, supplier: supplier.value, stock: stock.value === '' ? (editing ? null : 0) : Math.round(Number(stock.value)) };
     try {
-      const res = editing ? await api('PUT', '/api/products/' + p.id, body) : await api('POST', '/api/products', body);
+      const res = editing ? await adm('PUT', '/api/products/' + p.id, body) : await adm('POST', '/api/products', body);
       const id = res.product.id;
       if (!editing && !S.fresh.includes(id)) S.fresh.push(id);
-      if (photoFile) await api('POST', '/api/products/' + id + '/photo', undefined, photoFile);
-      else if (photoRemoved) await api('DELETE', '/api/products/' + id + '/photo');
+      if (photoFile) await adm('POST', '/api/products/' + id + '/photo', undefined, photoFile);
+      else if (photoRemoved) await adm('DELETE', '/api/products/' + id + '/photo');
       closeModal();
       await loadCatalog();
       toast(t('form.saved'));
     } catch (err) { showError(err); }
   };
   const remove = async () => {
-    if (!(await confirmBox(t('form.remove'), t('form.remove_text', { name: p.name }), t('form.remove')))) { openForm(p); return; }
+    if (!(await confirmBox(t('form.remove'), t('form.remove_text', { name: p.name }), t('form.remove')))) { openForm(p, admin); return; }
     try {
-      await api('DELETE', '/api/products/' + p.id);
+      await adm('DELETE', '/api/products/' + p.id);
       await loadCatalog();
       toast(t('form.removed'));
     } catch (err) { showError(err); }
@@ -711,7 +742,7 @@ async function start() {
   $('search').placeholder = t('shop.search');
   $('addBtn').title = t('shop.add');
   $('addBtn').setAttribute('aria-label', t('shop.add'));
-  $('addBtn').addEventListener('click', () => openForm(null));
+  $('addBtn').addEventListener('click', () => askAdmin((admin) => openForm(null, admin)));
   $('statsBtn').textContent = t('stats.open');
   $('statsBtn').addEventListener('click', openStats);
   $('adminBtn').textContent = t('admin.open');

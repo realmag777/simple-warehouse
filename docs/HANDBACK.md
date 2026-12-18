@@ -1,4 +1,4 @@
-# Handback: branch gym-2026-12-18 (v1.0.0)
+# Handback: branch gym-2026-12-18 (v1.0.0 – v1.0.3)
 
 Work done at the club on 18 December 2026 with the owner, on top of `master2` (`72243a2`, shop-v0.4). Brought back as a git bundle (see "How to merge" below).
 
@@ -19,6 +19,10 @@ Every point was asked for by the owner; the reasons are in `docs/DECISIONS.md` (
 11. **Version 1.0.0** in `Cargo.toml`/`Cargo.lock`; unused dependency `calamine` removed. Tag `v1.0.0`.
 12. Fixed: error toasts ended with the word "null".
 
+13. **v1.0.1** Fit the photo to the tile square before saving ("Ajustar la foto").
+14. **v1.0.2** Returns from the statistics ("Devolver"), partial allowed, no database change (a return is a `sale` movement with `reverses` set and the sale not marked undone).
+15. **v1.0.3** Only the administrator adds, edits or removes products and photos (`X-Admin-Password`).
+
 ## At the club
 
 - Production runs from `C:\almacen-production` on port 8790 (`options.json`), started with Windows, desktop shortcut "Almacén". Its database started empty; change it only through a migration when the owner asks for a new field.
@@ -35,7 +39,7 @@ Every point was asked for by the owner; the reasons are in `docs/DECISIONS.md` (
 
 ## Left to do
 
-- Update `tools/e2e/shop.mjs` for the password field and the removed "¿Para quién?".
+- Update `tools/e2e/shop.mjs` for the password field, the removed "¿Para quién?" and the administrator password before the product form.
 - `docs/SPEC.md` does not describe sellers, Ajustes, the camera, the JSON copy or `options.json` yet.
 - The owner should change the administrator password in Ajustes at the club (the default is in this public repository).
 - Optional: let `PRODUCCION.cmd` copy `tienda.db` to `antes-de-actualizar\` before replacing the exe (offered, not decided).
@@ -43,11 +47,11 @@ Every point was asked for by the owner; the reasons are in `docs/DECISIONS.md` (
 ## How to merge
 
 ```sh
-git fetch almacen-gym-2026-12-18.bundle gym-2026-12-18:gym-2026-12-18 'refs/tags/v1.0.0:refs/tags/v1.0.0'
+git fetch almacen-gym-2026-12-18.bundle gym-2026-12-18:gym-2026-12-18 'refs/tags/*:refs/tags/*'
 git switch master2
 git merge --ff-only gym-2026-12-18
 cargo test
-git push origin master2 v1.0.0
+git push origin master2 v1.0.0 v1.0.1 v1.0.2 v1.0.3
 ```
 
 The bundle starts at `origin/master2` = `72243a2`. If `master2` moved since, merge instead of fast-forwarding. The same commits are in `patches/` (`git am patches/*.patch`).

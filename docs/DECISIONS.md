@@ -173,3 +173,4 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 
 - **"Inventario" in the top bar**, asked by Martin: the value of what is in stock, always in sight. It is computed in the page from the catalogue (units × sale price; a stock below zero counts as nothing), which is reloaded after every sale, return, own use and product edit, so it moves with each of them.
 - **At the sale price**: the database has no purchase price. A value at cost would need a new field (`cost_cents`, a migration) and the cost typed for each product; not done unless Martin asks.
+- **Only the administrator sees the value** (v1.0.8, asked by Martin): it shows "••••" until the administrator password is typed, then for 30 seconds (or until clicked again), so it is not left in sight of the staff. This hides the figure on screen only: prices and stock of each product are visible to everybody anyway.

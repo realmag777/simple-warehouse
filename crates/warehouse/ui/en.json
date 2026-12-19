@@ -199,5 +199,7 @@
   "form.admin_text": "Adding or changing products needs the administrator password.",
   "stats.returns": "Returns",
   "shop.stock_value": "Stock",
-  "shop.stock_value_hint": "Value of the stock at the sale price: units in stock × price"
+  "shop.stock_value_hint": "Value of the stock at the sale price: units in stock × price",
+  "shop.stock_value_locked": "Click and type the administrator password to see the value of the stock",
+  "shop.stock_value_ask": "Only the administrator can see the value of the stock. It shows for 30 seconds."
 }

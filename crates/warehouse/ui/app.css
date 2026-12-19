@@ -167,7 +167,7 @@ button { font: inherit; }
 .stats-btn { height: 40px; padding: 0 16px; border-radius: 12px; border: 0; background: var(--fill); color: var(--accent); font-weight: 600; cursor: pointer; white-space: nowrap; }
 .today { border: 0; background: none; cursor: pointer; padding: 6px 4px; border-radius: 8px; }
 .today:hover { background: var(--fill); }
-.stock-value { cursor: default; padding: 6px 4px; }
+
 .modal.wide { width: min(1120px, 100%); }
 .stats { padding: 26px 28px 28px; display: flex; flex-direction: column; gap: 16px; }
 .stats h2 { margin: 0 40px 0 0; font-size: 22px; }

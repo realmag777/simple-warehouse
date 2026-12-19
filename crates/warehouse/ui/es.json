@@ -199,5 +199,7 @@
   "form.admin_text": "Para añadir o cambiar productos hace falta la contraseña de administrador.",
   "stats.returns": "Devoluciones",
   "shop.stock_value": "Inventario",
-  "shop.stock_value_hint": "Valor del stock a precio de venta: unidades en el almacén × precio"
+  "shop.stock_value_hint": "Valor del stock a precio de venta: unidades en el almacén × precio",
+  "shop.stock_value_locked": "Pulse y escriba la contraseña de administrador para ver el valor del inventario",
+  "shop.stock_value_ask": "El valor del inventario solo lo puede ver el administrador. Se mostrará 30 segundos."
 }

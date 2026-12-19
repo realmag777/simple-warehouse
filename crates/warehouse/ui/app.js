@@ -6,7 +6,7 @@
  * staff: out of stock without a sale). Every action can be undone from the
  * message that confirms it. */
 
-const S = { boot: null, dict: {}, products: [], suppliers: [], today: null, query: '', modal: null, fresh: [] };
+const S = { boot: null, dict: {}, products: [], suppliers: [], today: null, query: '', modal: null, fresh: [], showValue: false };
 const $ = (id) => document.getElementById(id);
 
 function t(key, args) {
@@ -152,9 +152,24 @@ function renderToday() {
   // Value of the stock at the sale price: every sale, return, own use and
   // edit reloads the catalogue, so it is always the stock of this moment.
   // A stock below zero counts as nothing.
+  // Only the administrator sees it: hidden until the administrator password
+  // is typed, then shown for a short while (or until clicked again).
   const value = S.products.reduce((sum, p) => sum + Math.max(0, p.stock || 0) * p.price_cents, 0);
-  $('stockValue').replaceChildren(h('span', null, t('shop.stock_value') + ' '), h('b', null, money(value)));
-  $('stockValue').title = t('shop.stock_value_hint');
+  $('stockValue').replaceChildren(h('span', null, t('shop.stock_value') + ' '), h('b', null, S.showValue ? money(value) : '••••'));
+  $('stockValue').title = t(S.showValue ? 'shop.stock_value_hint' : 'shop.stock_value_locked');
+}
+
+const SHOW_VALUE_MS = 30 * 1000;
+let hideValueTimer = null;
+function toggleStockValue() {
+  const hide = () => { S.showValue = false; clearTimeout(hideValueTimer); renderToday(); };
+  if (S.showValue) { hide(); return; }
+  askAdmin(() => {
+    S.showValue = true;
+    renderToday();
+    clearTimeout(hideValueTimer);
+    hideValueTimer = setTimeout(hide, SHOW_VALUE_MS);
+  }, t('shop.stock_value_ask'));
 }
 
 async function loadCatalog() {
@@ -617,13 +632,13 @@ function openCamera(onPhoto) {
 
 // Products are added and changed only by the administrator: ask for the
 // password first, then open the form with it.
-function askAdmin(then) {
+function askAdmin(then, text) {
   const pass = secretInput('pass-input', t('admin.admin_password'));
   const ok = h('button', { class: 'btn primary', type: 'button' }, t('admin.enter'));
   const layer = h('div', { class: 'cam-layer' },
     h('div', { class: 'cam-box ret-box' },
       h('h2', null, t('form.admin_title')),
-      h('p', { class: 'muted' }, t('form.admin_text')),
+      h('p', { class: 'muted' }, text || t('form.admin_text')),
       pass,
       h('div', { class: 'form-actions' }, h('button', { class: 'btn', type: 'button', onclick: () => close() }, t('app.cancel')), ok)));
   const onKey = (ev) => {
@@ -753,6 +768,7 @@ async function start() {
   $('addBtn').addEventListener('click', () => askAdmin((admin) => openForm(null, admin)));
   $('statsBtn').textContent = t('stats.open');
   $('statsBtn').addEventListener('click', openStats);
+  $('stockValue').addEventListener('click', toggleStockValue);
   $('adminBtn').textContent = t('admin.open');
   $('adminBtn').addEventListener('click', openAdmin);
   $('todaySales').addEventListener('click', openStats);

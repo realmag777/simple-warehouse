@@ -2,6 +2,10 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## v1.0.4 (branch gym-2026-12-18)
+
+- A return is no longer taken off the sales: "Ventas" (and "Hoy" in the top bar, and "Vendió" per seller) count sales only; returns get their own card, "Devoluciones" (money given back and units), shown when there are any.
+
 ## v1.0.3 (branch gym-2026-12-18)
 
 - Only the administrator adds, changes, removes products and their photos: the green + and "Editar" ask for the administrator password first; the server refuses these calls without it (`X-Admin-Password`, percent-encoded). Selling, own use and returns are unchanged.

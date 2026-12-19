@@ -310,7 +310,10 @@ pub fn give_back(conn: &Connection, sale_id: i64, units: i64, seller: &str, toda
 /// Sales of a day in cents and units (undone sales and their undoing cancel out).
 pub fn sales_of_day(conn: &Connection, day: NaiveDate) -> rusqlite::Result<(i64, i64)> {
     conn.query_row(
-        "SELECT coalesce(sum(-qty * price_cents), 0), coalesce(sum(-qty), 0) FROM movements WHERE kind = 'sale' AND date = ?1",
+        // An undo cancels its sale; a return is not a sale and stays out.
+        "SELECT coalesce(sum(-m.qty * m.price_cents), 0), coalesce(sum(-m.qty), 0) FROM movements m
+         WHERE m.kind = 'sale' AND m.date = ?1
+           AND (m.reverses IS NULL OR m.id IS (SELECT o.reversed_by FROM movements o WHERE o.id = m.reverses))",
         [day.to_string()],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )
@@ -363,6 +366,10 @@ pub struct Totals {
     pub own_units: i64,
     /// Own use at the sale price of the moment.
     pub own_value_cents: i64,
+    /// Returns (devoluciones): units back in stock and money given back,
+    /// both positive. They are not sales and do not lower the sales.
+    pub returns_units: i64,
+    pub returns_cents: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -396,7 +403,10 @@ pub struct History {
 const LIST_LIMIT: usize = 500;
 
 fn add(t: &mut Totals, e: &Entry) {
-    if e.kind == "sale" {
+    if e.return_of.is_some() {
+        t.returns_units -= e.units;
+        t.returns_cents -= e.amount_cents;
+    } else if e.kind == "sale" {
         t.sales_units += e.units;
         t.sales_cents += e.amount_cents;
     } else {
@@ -557,10 +567,11 @@ mod tests {
         let yesterday = day().pred_opt().unwrap();
         let sale = take(&conn, water, "sale", 3, "", "Marta", yesterday, "2026-12-16T18:00:00").unwrap();
         assert_eq!(sale.stock, 7);
-        // Two of three back today: stock up, today's sales down, yesterday's unchanged.
+        // Two of three back today: stock up; a return is not a sale, so
+        // neither today's sales nor yesterday's change.
         let back = give_back(&conn, sale.id, 2, "Dani", day(), NOW).unwrap();
         assert_eq!((back.stock, back.units, back.kind.as_str()), (9, 2, "return"));
-        assert_eq!(sales_of_day(&conn, day()).unwrap(), (-300, -2));
+        assert_eq!(sales_of_day(&conn, day()).unwrap(), (0, 0));
         assert_eq!(sales_of_day(&conn, yesterday).unwrap(), (450, 3));
         // Never more than was sold; the rest can still come back.
         assert_eq!(give_back(&conn, sale.id, 2, "Dani", day(), NOW).unwrap_err().message, "error.return_too_many");
@@ -578,7 +589,10 @@ mod tests {
         assert_eq!((ret.return_of, ret.units, ret.amount_cents, ret.seller.as_str()), (Some(sale.id), -2, -300, "Dani"));
         let orig = &h.entries[1];
         assert_eq!((orig.return_of, orig.returned, orig.undone), (None, 2, false));
-        assert_eq!((h.totals.sales_units, h.totals.sales_cents), (1, 150), "net of the return");
+        assert_eq!((h.totals.sales_units, h.totals.sales_cents), (3, 450), "the sale, whole");
+        assert_eq!((h.totals.returns_units, h.totals.returns_cents), (2, 300), "the return, apart");
+        let dani = h.by_seller.iter().find(|p| p.seller == "Dani").unwrap();
+        assert_eq!((dani.totals.sales_units, dani.totals.returns_units), (0, 2), "a return is no sale of who made it");
 
         // A sale of today with a return cannot be undone any more; one without can.
         let today_sale = take(&conn, water, "sale", 2, "", "Marta", day(), NOW).unwrap();

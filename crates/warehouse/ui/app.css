@@ -181,6 +181,8 @@ button { font: inherit; }
 .stat { border-radius: 16px; padding: 14px 18px; display: flex; flex-direction: column; gap: 2px; }
 .stat.sale { background: rgba(52, 199, 89, .12); }
 .stat.own { background: rgba(255, 149, 0, .13); }
+.stat.return { background: rgba(0, 122, 255, .10); }
+.stats-cards.three { grid-template-columns: 1fr 1fr 1fr; }
 .stat .k { font-size: 13px; color: var(--muted); font-weight: 600; }
 .stat b { font-size: 28px; }
 .stat .sub { font-size: 14px; color: var(--muted); }

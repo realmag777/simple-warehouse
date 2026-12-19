@@ -1,4 +1,4 @@
-# Handback: branch gym-2026-12-18 (v1.0.0 – v1.0.3)
+# Handback: branch gym-2026-12-18 (v1.0.0 – v1.0.4)
 
 Work done at the club on 18 December 2026 with the owner, on top of `master2` (`72243a2`, shop-v0.4). Brought back as a git bundle (see "How to merge" below).
 
@@ -22,6 +22,7 @@ Every point was asked for by the owner; the reasons are in `docs/DECISIONS.md` (
 13. **v1.0.1** Fit the photo to the tile square before saving ("Ajustar la foto").
 14. **v1.0.2** Returns from the statistics ("Devolver"), partial allowed, no database change (a return is a `sale` movement with `reverses` set and the sale not marked undone).
 15. **v1.0.3** Only the administrator adds, edits or removes products and photos (`X-Admin-Password`).
+16. **v1.0.4** Returns are counted apart (card "Devoluciones"), not taken off the sales.
 
 ## At the club
 
@@ -51,7 +52,7 @@ git fetch almacen-gym-2026-12-18.bundle gym-2026-12-18:gym-2026-12-18 'refs/tags
 git switch master2
 git merge --ff-only gym-2026-12-18
 cargo test
-git push origin master2 v1.0.0 v1.0.1 v1.0.2 v1.0.3
+git push origin master2 v1.0.0 v1.0.1 v1.0.2 v1.0.3 v1.0.4
 ```
 
 The bundle starts at `origin/master2` = `72243a2`. If `master2` moved since, merge instead of fast-forwarding. The same commits are in `patches/` (`git am patches/*.patch`).

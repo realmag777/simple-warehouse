@@ -197,5 +197,6 @@
   "error.return_too_many": "Cannot return more units than were sold",
   "ret.sold_one": "Sold: {n} unit on {date} · {m}",
   "form.admin_title": "Administrator only",
-  "form.admin_text": "Adding or changing products needs the administrator password."
+  "form.admin_text": "Adding or changing products needs the administrator password.",
+  "stats.returns": "Returns"
 }

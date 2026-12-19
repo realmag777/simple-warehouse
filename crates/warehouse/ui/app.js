@@ -208,8 +208,10 @@ function openStats() {
         segment(PERIODS, f.period, 'period.', (v) => { f.period = v; draw(); }),
         segment(['', 'sale', 'own_use'], f.kind, 'stats.kind_', (v) => { f.kind = v; draw(); }),
         seller),
-      h('div', { class: 'stats-cards' },
+      // Sales are sales only; returns are counted apart, never taken off.
+      h('div', { class: 'stats-cards' + (tot.returns_units ? ' three' : '') },
         h('div', { class: 'stat sale' }, h('span', { class: 'k' }, t('stats.sales')), h('b', null, money(tot.sales_cents)), h('span', { class: 'sub' }, t('stats.units', { n: tot.sales_units }))),
+        tot.returns_units ? h('div', { class: 'stat return' }, h('span', { class: 'k' }, t('stats.returns')), h('b', null, money(tot.returns_cents)), h('span', { class: 'sub' }, t('stats.units', { n: tot.returns_units }))) : null,
         h('div', { class: 'stat own' }, h('span', { class: 'k' }, t('stats.own')), h('b', null, t('stats.units', { n: tot.own_units })), h('span', { class: 'sub' }, t('stats.own_value', { m: money(tot.own_value_cents) })))),
       data.entries.length ? h('div', { class: 'stats-cols' },
         h('section', null, h('h3', null, t('stats.by_seller')),

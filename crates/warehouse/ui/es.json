@@ -197,5 +197,6 @@
   "error.return_too_many": "No se pueden devolver más unidades de las vendidas",
   "ret.sold_one": "Vendido: {n} ud. el {date} · {m}",
   "form.admin_title": "Solo el administrador",
-  "form.admin_text": "Para añadir o cambiar productos hace falta la contraseña de administrador."
+  "form.admin_text": "Para añadir o cambiar productos hace falta la contraseña de administrador.",
+  "stats.returns": "Devoluciones"
 }

@@ -2,6 +2,10 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## v1.0.5 (branch gym-2026-12-18)
+
+- A returned sale is no sale: every sale counts only with the units that stayed sold, on its own day and for the seller who made it, whenever the return was made ("Ventas", "Hoy", "Por vendedor", "Lo más movido"). A return is no sale of whoever made it; "Devoluciones" stays as information.
+
 ## v1.0.4 (branch gym-2026-12-18)
 
 - A return is no longer taken off the sales: "Ventas" (and "Hoy" in the top bar, and "Vendió" per seller) count sales only; returns get their own card, "Devoluciones" (money given back and units), shown when there are any.

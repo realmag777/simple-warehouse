@@ -310,10 +310,11 @@ pub fn give_back(conn: &Connection, sale_id: i64, units: i64, seller: &str, toda
 /// Sales of a day in cents and units (undone sales and their undoing cancel out).
 pub fn sales_of_day(conn: &Connection, day: NaiveDate) -> rusqlite::Result<(i64, i64)> {
     conn.query_row(
-        // An undo cancels its sale; a return is not a sale and stays out.
+        // What was sold that day and stayed sold: an undo or a return counts
+        // against its sale, on the sale's day, whenever it was made.
         "SELECT coalesce(sum(-m.qty * m.price_cents), 0), coalesce(sum(-m.qty), 0) FROM movements m
-         WHERE m.kind = 'sale' AND m.date = ?1
-           AND (m.reverses IS NULL OR m.id IS (SELECT o.reversed_by FROM movements o WHERE o.id = m.reverses))",
+         WHERE m.kind = 'sale'
+           AND coalesce((SELECT o.date FROM movements o WHERE o.id = m.reverses), m.date) = ?1",
         [day.to_string()],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )
@@ -366,8 +367,9 @@ pub struct Totals {
     pub own_units: i64,
     /// Own use at the sale price of the moment.
     pub own_value_cents: i64,
-    /// Returns (devoluciones): units back in stock and money given back,
-    /// both positive. They are not sales and do not lower the sales.
+    /// Returns (devoluciones) made in the period: units back in stock and
+    /// money given back, both positive; for information. The sales above
+    /// already leave out what was returned of them.
     pub returns_units: i64,
     pub returns_cents: i64,
 }
@@ -407,8 +409,9 @@ fn add(t: &mut Totals, e: &Entry) {
         t.returns_units -= e.units;
         t.returns_cents -= e.amount_cents;
     } else if e.kind == "sale" {
-        t.sales_units += e.units;
-        t.sales_cents += e.amount_cents;
+        // A sale counts with what stayed sold: returned units are no sale.
+        t.sales_units += e.units - e.returned;
+        t.sales_cents += (e.units - e.returned) * e.price_cents;
     } else {
         t.own_units += e.units;
         t.own_value_cents += e.amount_cents;
@@ -567,12 +570,12 @@ mod tests {
         let yesterday = day().pred_opt().unwrap();
         let sale = take(&conn, water, "sale", 3, "", "Marta", yesterday, "2026-12-16T18:00:00").unwrap();
         assert_eq!(sale.stock, 7);
-        // Two of three back today: stock up; a return is not a sale, so
-        // neither today's sales nor yesterday's change.
+        // Two of three back today: stock up; what was returned is no sale,
+        // so yesterday keeps only the unit that stayed sold, today nothing.
         let back = give_back(&conn, sale.id, 2, "Dani", day(), NOW).unwrap();
         assert_eq!((back.stock, back.units, back.kind.as_str()), (9, 2, "return"));
         assert_eq!(sales_of_day(&conn, day()).unwrap(), (0, 0));
-        assert_eq!(sales_of_day(&conn, yesterday).unwrap(), (450, 3));
+        assert_eq!(sales_of_day(&conn, yesterday).unwrap(), (150, 1));
         // Never more than was sold; the rest can still come back.
         assert_eq!(give_back(&conn, sale.id, 2, "Dani", day(), NOW).unwrap_err().message, "error.return_too_many");
         assert_eq!(give_back(&conn, sale.id, 0, "Dani", day(), NOW).unwrap_err().message, "error.return_too_many");
@@ -589,10 +592,16 @@ mod tests {
         assert_eq!((ret.return_of, ret.units, ret.amount_cents, ret.seller.as_str()), (Some(sale.id), -2, -300, "Dani"));
         let orig = &h.entries[1];
         assert_eq!((orig.return_of, orig.returned, orig.undone), (None, 2, false));
-        assert_eq!((h.totals.sales_units, h.totals.sales_cents), (3, 450), "the sale, whole");
-        assert_eq!((h.totals.returns_units, h.totals.returns_cents), (2, 300), "the return, apart");
+        assert_eq!((h.totals.sales_units, h.totals.sales_cents), (1, 150), "what stayed sold");
+        assert_eq!((h.totals.returns_units, h.totals.returns_cents), (2, 300), "the return, for information");
+        let marta = h.by_seller.iter().find(|p| p.seller == "Marta").unwrap();
+        assert_eq!((marta.totals.sales_units, marta.totals.sales_cents), (1, 150), "the seller who sold it loses the returned units");
         let dani = h.by_seller.iter().find(|p| p.seller == "Dani").unwrap();
         assert_eq!((dani.totals.sales_units, dani.totals.returns_units), (0, 2), "a return is no sale of who made it");
+        // The sale's own day alone, return made later: the same.
+        let only_yesterday = HistoryQuery { from: yesterday.to_string(), to: yesterday.to_string(), kind: String::new(), seller: "Marta".into() };
+        let hy = history(&conn, &only_yesterday).unwrap();
+        assert_eq!((hy.totals.sales_units, hy.totals.sales_cents, hy.totals.returns_units), (1, 150, 0));
 
         // A sale of today with a return cannot be undone any more; one without can.
         let today_sale = take(&conn, water, "sale", 2, "", "Marta", day(), NOW).unwrap();

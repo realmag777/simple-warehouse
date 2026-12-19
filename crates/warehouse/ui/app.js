@@ -438,7 +438,7 @@ function openProduct(id) {
 }
 
 async function act(p, kind, units, pass) {
-  if (!pass.value) { pass.classList.add('invalid'); pass.focus(); toast(t(kind === 'sale' ? 'card.password_needed' : 'card.admin_needed'), { error: true }); return; }
+  if (!pass.value) { pass.classList.add('invalid'); pass.focus(); toast(t('card.password_needed'), { error: true }); return; }
   try {
     const moved = await api('POST', '/api/products/' + p.id + '/take', { kind, units, password: pass.value });
     closeModal();

@@ -1,5 +1,5 @@
-//! Sellers and the administrator. A sale is signed with the password of a
-//! seller (or of the administrator); own use only with the administrator's.
+//! Sellers and the administrator. A sale, an own use or a return is signed
+//! with the password of a seller or of the administrator.
 //! The administrator adds and removes sellers and changes their names and
 //! passwords in "Ajustes".
 //!
@@ -46,14 +46,11 @@ pub fn require_admin(conn: &Connection, password: &str) -> Result<()> {
     }
 }
 
-/// Who signs a sale or an own use with this password: a seller can sell,
-/// only the administrator can take for own use.
-pub fn signer(conn: &Connection, kind: &str, password: &str) -> Result<String> {
+/// Who signs a sale, an own use or a return with this password: any seller
+/// or the administrator (own use by sellers since v1.0.6, asked by Martin).
+pub fn signer(conn: &Connection, _kind: &str, password: &str) -> Result<String> {
     if hash(password) == admin_hash(conn)? {
         return Ok(ADMIN_NAME.to_string());
-    }
-    if kind != "sale" {
-        return Err(ApiError::forbidden("error.admin_password"));
     }
     let name: Option<String> = conn
         .query_row("SELECT name FROM sellers WHERE active = 1 AND pass_hash = ?1", [hash(password)], |r| r.get(0))
@@ -150,7 +147,7 @@ mod tests {
     const NOW: &str = "2026-12-18T10:00:00";
 
     #[test]
-    fn sellers_sign_sales_and_only_the_administrator_signs_own_use() {
+    fn sellers_and_the_administrator_sign_sales_and_own_use() {
         let db = Db::memory();
         let conn = db.lock();
         assert!(require_admin(&conn, "2007v").is_ok());
@@ -159,7 +156,8 @@ mod tests {
 
         let marta = add(&conn, "  Marta  ", "1234", NOW).unwrap();
         assert_eq!(signer(&conn, "sale", "1234").unwrap(), "Marta");
-        assert_eq!(signer(&conn, "own_use", "1234").unwrap_err().message, "error.admin_password");
+        assert_eq!(signer(&conn, "own_use", "1234").unwrap(), "Marta");
+        assert_eq!(signer(&conn, "own_use", "0000").unwrap_err().message, "error.seller_password");
         assert_eq!(signer(&conn, "own_use", "2007v").unwrap(), ADMIN_NAME);
         assert_eq!(signer(&conn, "sale", "2007v").unwrap(), ADMIN_NAME);
 

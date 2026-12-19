@@ -149,6 +149,12 @@ function renderCatalog() {
 
 function renderToday() {
   $('todaySales').replaceChildren(S.today ? h('span', null, t('shop.today', { m: '' }), h('b', null, money(S.today.sales_cents))) : '');
+  // Value of the stock at the sale price: every sale, return, own use and
+  // edit reloads the catalogue, so it is always the stock of this moment.
+  // A stock below zero counts as nothing.
+  const value = S.products.reduce((sum, p) => sum + Math.max(0, p.stock || 0) * p.price_cents, 0);
+  $('stockValue').replaceChildren(h('span', null, t('shop.stock_value') + ' '), h('b', null, money(value)));
+  $('stockValue').title = t('shop.stock_value_hint');
 }
 
 async function loadCatalog() {

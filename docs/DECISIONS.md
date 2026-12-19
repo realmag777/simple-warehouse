@@ -168,3 +168,8 @@ Choices the specification leaves open, with the reason. Newest at the end of eac
 ## Products only by the administrator (gym-2026-12-18, v1.0.3)
 
 - **Adding, editing, removing a product and changing its photo need the administrator password**, asked by the owner (Martin): sellers sell, the administrator keeps the catalogue (prices and stock included). The password is asked before the form opens and sent with every change in the header `X-Admin-Password` (percent-encoded: a header carries ASCII only, and the photo upload has no JSON body); the server checks it on `POST /api/products`, `PUT`/`DELETE /api/products/{id}` and the photo routes.
+
+## Value of the stock (gym-2026-12-18, v1.0.7)
+
+- **"Inventario" in the top bar**, asked by Martin: the value of what is in stock, always in sight. It is computed in the page from the catalogue (units × sale price; a stock below zero counts as nothing), which is reloaded after every sale, return, own use and product edit, so it moves with each of them.
+- **At the sale price**: the database has no purchase price. A value at cost would need a new field (`cost_cents`, a migration) and the cost typed for each product; not done unless Martin asks.

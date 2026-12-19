@@ -197,5 +197,7 @@
   "ret.sold_one": "Sold: {n} unit on {date} · {m}",
   "form.admin_title": "Administrator only",
   "form.admin_text": "Adding or changing products needs the administrator password.",
-  "stats.returns": "Returns"
+  "stats.returns": "Returns",
+  "shop.stock_value": "Stock",
+  "shop.stock_value_hint": "Value of the stock at the sale price: units in stock × price"
 }

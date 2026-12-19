@@ -197,5 +197,7 @@
   "ret.sold_one": "Vendido: {n} ud. el {date} · {m}",
   "form.admin_title": "Solo el administrador",
   "form.admin_text": "Para añadir o cambiar productos hace falta la contraseña de administrador.",
-  "stats.returns": "Devoluciones"
+  "stats.returns": "Devoluciones",
+  "shop.stock_value": "Inventario",
+  "shop.stock_value_hint": "Valor del stock a precio de venta: unidades en el almacén × precio"
 }

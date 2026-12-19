@@ -2,6 +2,10 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## v1.0.7 (branch gym-2026-12-18)
+
+- "Inventario" in the top bar: the value of the stock at the sale price (units × price, stock below zero counts as nothing), recomputed after every sale, return, own use and edit.
+
 ## v1.0.6 (branch gym-2026-12-18)
 
 - Sellers can take for own use with their own password (before: administrator only); the movement keeps who took it.

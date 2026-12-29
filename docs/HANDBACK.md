@@ -51,12 +51,26 @@ Every point was asked for by the owner; the reasons are in `docs/DECISIONS.md` (
 
 ## How to merge
 
-```sh
-git fetch almacen-gym-2026-12-18.bundle gym-2026-12-18:gym-2026-12-18 'refs/tags/*:refs/tags/*'
-git switch master2
-git merge --ff-only gym-2026-12-18
-cargo test
-git push origin master2 v1.0.0 v1.0.1 v1.0.2 v1.0.3 v1.0.4 v1.0.5 v1.0.6 v1.0.7 v1.0.8
-```
+The zip `almacen-completo-*.zip` holds three things; use whichever suits.
 
-The bundle starts at `origin/master2` = `72243a2`. If `master2` moved since, merge instead of fast-forwarding. The same commits are in `patches/` (`git am patches/*.patch`).
+1. **`simple-warehouse/`: the whole repository** (full history of GitHub, every branch and tag), with `master2` already fast-forwarded to `gym-2026-12-18` and tags `v1.0.0` … `v1.0.8`; `origin` points to GitHub, the working tree is clean (no `target/`). From inside it:
+
+   ```sh
+   git log --oneline origin/master2..master2   # the commits of this handback
+   cargo test                                   # on Windows: all must pass
+   git push origin master2 gym-2026-12-18 --tags
+   ```
+
+2. **`almacen-gym.bundle`** to bring the same into an existing clone:
+
+   ```sh
+   git fetch almacen-gym.bundle gym-2026-12-18:gym-2026-12-18 'refs/tags/*:refs/tags/*'
+   git switch master2
+   git merge --ff-only gym-2026-12-18
+   cargo test
+   git push origin master2 gym-2026-12-18 --tags
+   ```
+
+3. **`patches/`**: the same commits as patches (`git am patches/*.patch` on `master2`).
+
+All three start at `origin/master2` = `72243a2` (shop-v0.4), still the head of `master2` on GitHub on 29 December 2026. If `master2` moved since, merge instead of fast-forwarding.

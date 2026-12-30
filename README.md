@@ -1,8 +1,8 @@
 # Simple Warehouse (Almacén)
 
-The shop of a gym as one screen: every product a tile with its picture, price and units left, like an online shop. A search on top, a green + to add a product. A tile opens the product with two big buttons: **Vender** (a sale) and **Consumo propio** (taken by the family or staff: out of stock without being a sale). Every sale and every own use is recorded, and the last one can be undone.
+The shop of a gym as one screen: every product a tile with its picture, price and units left, like an online shop. A search on top, a green + to add a product. A tile opens the product with two big buttons: **Vender** (a sale) and **Consumo propio** (taken by the family or staff: out of stock without being a sale). Every sale and every own use is signed with a seller's password and recorded; the last one can be undone, and a sale of any day can be returned.
 
-- One Windows executable, `almacen.exe`. No settings screen, nothing to configure.
+- One Windows executable, `almacen.exe`. The only settings on screen are the sellers and their passwords.
 - The interface opens in Chrome or the new Edge as an app window, served from `127.0.0.1:8787`.
 - Data in a plain SQLite file next to the exe (`data\tienda.db`); it opens with any SQLite tool. Daily backup zip in `copias\`.
 - Interface in Spanish, with English. Money in euro.

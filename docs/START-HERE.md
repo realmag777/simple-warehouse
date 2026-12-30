@@ -4,7 +4,7 @@ This page is for working on Almacén on the club's own computer (or a laptop at 
 
 ## 1. Which version
 
-- **Branch `master2` is the version for the club**: the simple catalogue. Products as tiles with their photo, a search, a green + to add a product, and per product **Vender** or **Consumo propio** (taken by the family or staff, out of stock without a sale), an optional **¿Para quién?** name, and **Estadísticas** (what was sold or taken, when and for whom). Latest tag: `shop-v0.3`.
+- **Branch `master2` is the version for the club**: the simple catalogue. Products as tiles with their photo, a search, a green + to add a product, and per product **Vender** or **Consumo propio** (taken by the family or staff, out of stock without a sale), each signed with a seller's password, and **Estadísticas** (what was sold or taken, when and by whom, with returns). Version `1.0.8` (tag `v1.0.8`) is the one in use at the club; what was done there is in `docs/HANDBACK.md`.
 - Branch `main` is the earlier complete stock program (receipts, documents, lots, orders, counts…). Do not build or install it at the club; pieces of it come back into `master2` only when the owner asks.
 
 What the program does in detail: `docs/SPEC.md`. Code map and state: `docs/HANDOFF.md`. Why things are the way they are: `docs/DECISIONS.md`. Pitfalls already met: `docs/LESSONS.md`. Rules for working in the repository: `CLAUDE.md`.
@@ -52,6 +52,8 @@ This makes `out\Almacen\` and `out\Almacen-<version>.zip` (exe, `settings.json`,
 - Products are added on screen with the green +; photos can come from a phone or the supplier's site.
 - Later updates: drop a new `almacen.exe` into `C:\Almacen\actualizar\`; within a minute the program keeps the old one and the database in `antes-de-actualizar\` and restarts. Details: `docs/OPERATIONS.md`.
 
+- At the club the program in use is in `C:\almacen-production` (port 8790), not `C:\Almacen`: see `docs/HANDBACK.md`, "At the club".
+
 ## 6. Changing things with the owner
 
 1. Work on a branch of your own: `git switch -c gym-YYYY-MM-DD` (from `master2`).
@@ -90,4 +92,4 @@ If the developer is at the club with his own laptop signed in to GitHub, the bra
 
 - No screen to restore a backup (copy `tienda.db` out of a zip with the program closed; `docs/OPERATIONS.md`).
 - No documents or invoices; the movements table holds everything needed to add them later.
-- Version number `0.0.1` in the window title until the first version the club keeps; from then on every build sent to the club raises it (`docs/BUILD.md`).
+- Every build sent to the club raises the last version number (`Cargo.toml`, `docs/BUILD.md`).

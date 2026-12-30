@@ -2,6 +2,12 @@
 
 Newest first. Each stage of docs/SPEC.md (section 14) ends with an entry and a tag.
 
+## After v1.0.8 (30 December 2026, the program itself unchanged)
+
+- Branch gym-2026-12-18 merged into master2 (fast-forward).
+- Screen check brought to v1.0.8: passwords, sold out, sellers, returns, photo fitting, value of the stock (56 checks).
+- SPEC, HANDOFF, START-HERE and README describe v1.0.8.
+
 ## v1.0.8 (branch gym-2026-12-18)
 
 - "Inventario" shows "••••" until the administrator password is typed (click on it); then the value shows for 30 seconds or until clicked again.

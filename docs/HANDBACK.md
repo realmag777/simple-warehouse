@@ -44,8 +44,7 @@ Every point was asked for by the owner; the reasons are in `docs/DECISIONS.md` (
 
 ## Left to do
 
-- Update `tools/e2e/shop.mjs` for the password field, the removed "¿Para quién?" and the administrator password before the product form.
-- `docs/SPEC.md` does not describe sellers, Ajustes, the camera, the JSON copy or `options.json` yet.
+- Done after the merge (30 December 2026): `cargo test` on Windows (41 pass), `tools/e2e/shop.mjs` updated (56 checks pass), `docs/SPEC.md` brought to v1.0.8.
 - The owner should change the administrator password in Ajustes at the club (the default is in this public repository).
 - Optional: let `PRODUCCION.cmd` copy `tienda.db` to `antes-de-actualizar\` before replacing the exe (offered, not decided).
 
